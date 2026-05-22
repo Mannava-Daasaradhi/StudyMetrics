@@ -20,27 +20,29 @@ class DebugSeeder @Inject constructor(
     private val crashReporter: CrashReporter
 ) {
 
-    suspend fun seedSamplePeriod(): SeedResult = try {
-        val settings = settingsRepo.getOnce() ?: return SeedResult.NoSettings
-        val today = clock.today()
-        val (name, mbbsPhase) = if (settings.studentProfile == StudentProfile.MEDICAL) {
-            "DEBUG: Sample Phase 1" to MbbsPhase.PHASE_1
-        } else {
-            "DEBUG: Sample Semester" to null
+    suspend fun seedSamplePeriod(): SeedResult {
+        return try {
+            val settings = settingsRepo.getOnce() ?: return SeedResult.NoSettings
+            val today = clock.today()
+            val (name, mbbsPhase) = if (settings.studentProfile == StudentProfile.MEDICAL) {
+                "DEBUG: Sample Phase 1" to MbbsPhase.PHASE_1
+            } else {
+                "DEBUG: Sample Semester" to null
+            }
+            when (val result = createPeriod(
+                name = name,
+                startDate = today.minusDays(60),
+                endDate = today.plusDays(120),
+                profileType = settings.studentProfile,
+                mbbsPhase = mbbsPhase
+            )) {
+                is PeriodSaveResult.Success -> SeedResult.Success(result.periodId)
+                else -> SeedResult.Error(result::class.simpleName ?: "unknown")
+            }
+        } catch (t: Throwable) {
+            crashReporter.recordCrash(t, "DebugSeeder.seedSamplePeriod")
+            SeedResult.Error(t.message ?: "Unknown error")
         }
-        when (val result = createPeriod(
-            name = name,
-            startDate = today.minusDays(60),
-            endDate = today.plusDays(120),
-            profileType = settings.studentProfile,
-            mbbsPhase = mbbsPhase
-        )) {
-            is PeriodSaveResult.Success -> SeedResult.Success(result.periodId)
-            else -> SeedResult.Error(result::class.simpleName ?: "unknown")
-        }
-    } catch (t: Throwable) {
-        crashReporter.recordCrash(t, "DebugSeeder.seedSamplePeriod")
-        SeedResult.Error(t.message ?: "Unknown error")
     }
 
     suspend fun clearAllPeriods(): ClearResult = try {

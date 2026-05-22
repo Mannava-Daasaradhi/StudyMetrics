@@ -1,8 +1,8 @@
 # StudyTrack India — .gitignore
 #
 # Intentionally KEPT in version control:
-#   - moduleN.txt / module6_amendment.txt / module6_5.txt  (planning handoff artifacts)
-#   - CLAUDE.md                                            (project rules for Claude / Sonnet)
+*.txt
+CLAUDE.md                                            
 #   - gradle/wrapper/gradle-wrapper.jar                    (so fresh clones can build offline)
 #   - gradle.properties                                    (no secrets in this project)
 
