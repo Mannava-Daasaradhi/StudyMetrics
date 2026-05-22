@@ -1,0 +1,106 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "ef7441814827b6c5304cefdcdc38d992",
+    "entities": [
+      {
+        "tableName": "app_settings",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `studentProfile` TEXT NOT NULL, `studentName` TEXT NOT NULL, `attendanceThreshold` REAL NOT NULL, `maxCondonationPercent` REAL NOT NULL, `geofenceRadiusMeters` INTEGER NOT NULL, `notifyClassReminders` INTEGER NOT NULL, `notifyAttendanceAlerts` INTEGER NOT NULL, `notifyClinicalReminders` INTEGER NOT NULL, `notifyIaReminders` INTEGER NOT NULL, `activeAcademicPeriodId` INTEGER NOT NULL, `hasSeededHolidays` INTEGER NOT NULL, `hasDismissedBatteryPrompt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "studentProfile",
+            "columnName": "studentProfile",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "studentName",
+            "columnName": "studentName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "attendanceThreshold",
+            "columnName": "attendanceThreshold",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "maxCondonationPercent",
+            "columnName": "maxCondonationPercent",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "geofenceRadiusMeters",
+            "columnName": "geofenceRadiusMeters",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "notifyClassReminders",
+            "columnName": "notifyClassReminders",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "notifyAttendanceAlerts",
+            "columnName": "notifyAttendanceAlerts",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "notifyClinicalReminders",
+            "columnName": "notifyClinicalReminders",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "notifyIaReminders",
+            "columnName": "notifyIaReminders",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "activeAcademicPeriodId",
+            "columnName": "activeAcademicPeriodId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hasSeededHolidays",
+            "columnName": "hasSeededHolidays",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hasDismissedBatteryPrompt",
+            "columnName": "hasDismissedBatteryPrompt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      }
+    ],
+    "views": [],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'ef7441814827b6c5304cefdcdc38d992')"
+    ]
+  }
+}

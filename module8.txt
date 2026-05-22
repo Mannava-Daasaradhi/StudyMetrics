@@ -1,0 +1,1901 @@
+================================================================================
+MODULE 8: Attendance Core
+================================================================================
+
+WHAT THIS BUILDS
+----------------
+The percent-calculation engine and recording layer for the whole app.
+
+`AttendanceRecordEntity` is one row per (subject, date, session-instance). The
+session-instance is either:
+  - a class slot (slotId set, postingId null, hoursAttended null) — for theory
+    / practical / lecture / tutorial / ward-round / pre-scheduled-emergency,
+  - a clinical posting (postingId set, slotId null, hoursAttended set) — for
+    daily ward-rotation hours toward minHours,
+  - or ad-hoc (both null) — for unscheduled sessions the user retroactively logs
+    (e.g. an emergency duty that wasn't a pre-defined slot).
+
+`AttendanceStatus` enum: PRESENT, ABSENT, ON_LEAVE, EXCUSED. PRESENT and EXCUSED
+count toward attended; ABSENT and ON_LEAVE do not. `MarkedSource` enum tracks the
+recording channel (MANUAL, QR, GEOFENCE, AUTO_PROMPT, BACKFILLED) so Modules 9-11
+can attribute records they create. `AttendanceCategoryStatus` is the derived
+per-subject classification: OK / AT_RISK / DETAINED.
+
+The calculator (`CalculateSubjectAttendanceUseCase`) returns a per-subject
+`AttendanceSummary` carrying both `currentPercent` and `maxAchievablePercent`, the
+crucial DETAINED-detection signal. Math invariants honour the non-negotiable rules:
+  - Rule #3: `.toFloat()` division everywhere. Integer division is never used.
+  - Rule #4: DETAINED status fires when `maxAchievablePercent < threshold`,
+    never `currentPercent < threshold`.
+  - Rule #5: theory / practical / clinical % are independent per `MedicalClassType`
+    (or `SubjectType` for engineering). The pillar-level use case
+    (`CalculatePillarAttendanceUseCase`) aggregates BY pillar — never averages
+    across pillars.
+  - Rule #7: every "held" slot is filtered through `IsHolidayUseCase` first.
+    Holiday dates never count toward held, even if a recurring slot lands on them.
+
+Clinical-posting progress is computed in hours by `CalculatePostingProgressUseCase`
+(sum of `hoursAttended` for records linked to each `ClinicalPosting`, compared to
+its `minHours`). Returns "X hours short" per posting + aggregate across postings —
+this is the live counter promised by the roadmap (CLAUDE.md Module 8 note).
+
+Three new screens: `AttendanceSummaryScreen` (per-subject grid for the active
+period, color-stripe cards + status badge + per-card % + hrs-short subtitle for
+clinical), `AttendanceDetailScreen` (single subject deep-dive: current%, max%,
+threshold line, posting progress bars, chronological record list), and
+`AttendanceRecordEditScreen` (mark one record — pick slot/posting, status, hours,
+notes). Subjects gain a "View attendance" overflow item in `SubjectListScreen`.
+`HomeStubScreen` gains an "Attendance" entry-point.
+
+DB v6 with MIGRATION_5_6.
+
+DEPENDS ON: Module 1 (IndianClock, IstFormatters, StudentProfile), Module 2
+(AppSettings.attendanceThreshold + maxCondonationPercent), Module 3
+(AcademicPeriod, GetActivePeriodUseCase, DatePickerField), Module 5
+(IsHolidayUseCase — mandatory pre-check per rule #7; also GetHolidaysInRangeUseCase
+for batch holiday subtraction), Module 6 (Subject, SubjectRepository, SubjectType,
+MedicalClassType, GetAllSubjectsForActivePeriodUseCase), Module 7 (ClassSlot,
+ClinicalPosting, ClassSlotRepository, ClinicalPostingRepository, SessionType,
+TimePickerField). Module 4 (CrashReporter) used in create/update wrappers.
+
+GRADLE DEPENDENCIES: no additions.
+ANDROIDMANIFEST.XML: no additions.
+
+
+FILES TO CREATE (30)
+--------------------
+app/src/main/java/com/studytrack/india/core/model/AttendanceStatus.kt
+app/src/main/java/com/studytrack/india/core/model/MarkedSource.kt
+app/src/main/java/com/studytrack/india/core/model/AttendanceCategoryStatus.kt
+
+app/src/main/java/com/studytrack/india/data/local/entity/AttendanceRecordEntity.kt
+app/src/main/java/com/studytrack/india/data/local/dao/AttendanceRecordDao.kt
+app/src/main/java/com/studytrack/india/data/repository/AttendanceRecordRepositoryImpl.kt
+
+app/src/main/java/com/studytrack/india/domain/model/AttendanceRecord.kt
+app/src/main/java/com/studytrack/india/domain/model/AttendanceSummary.kt
+app/src/main/java/com/studytrack/india/domain/model/PillarSummary.kt
+app/src/main/java/com/studytrack/india/domain/model/PostingProgress.kt
+app/src/main/java/com/studytrack/india/domain/repository/AttendanceRecordRepository.kt
+
+app/src/main/java/com/studytrack/india/domain/usecase/attendance/AttendanceSaveResult.kt
+app/src/main/java/com/studytrack/india/domain/usecase/attendance/MarkAttendanceUseCase.kt
+app/src/main/java/com/studytrack/india/domain/usecase/attendance/UpdateAttendanceUseCase.kt
+app/src/main/java/com/studytrack/india/domain/usecase/attendance/DeleteAttendanceUseCase.kt
+app/src/main/java/com/studytrack/india/domain/usecase/attendance/GetAttendanceForSubjectUseCase.kt
+app/src/main/java/com/studytrack/india/domain/usecase/attendance/GetAttendanceForDayUseCase.kt
+app/src/main/java/com/studytrack/india/domain/usecase/attendance/GetExistingAttendanceUseCase.kt
+app/src/main/java/com/studytrack/india/domain/usecase/attendance/CalculateSubjectAttendanceUseCase.kt
+app/src/main/java/com/studytrack/india/domain/usecase/attendance/CalculatePillarAttendanceUseCase.kt
+app/src/main/java/com/studytrack/india/domain/usecase/attendance/CalculatePostingProgressUseCase.kt
+
+app/src/main/java/com/studytrack/india/presentation/attendance/AttendanceSummaryUiState.kt
+app/src/main/java/com/studytrack/india/presentation/attendance/AttendanceSummaryViewModel.kt
+app/src/main/java/com/studytrack/india/presentation/attendance/AttendanceSummaryScreen.kt
+app/src/main/java/com/studytrack/india/presentation/attendance/AttendanceDetailUiState.kt
+app/src/main/java/com/studytrack/india/presentation/attendance/AttendanceDetailViewModel.kt
+app/src/main/java/com/studytrack/india/presentation/attendance/AttendanceDetailScreen.kt
+app/src/main/java/com/studytrack/india/presentation/attendance/AttendanceRecordEditUiState.kt
+app/src/main/java/com/studytrack/india/presentation/attendance/AttendanceRecordEditViewModel.kt
+app/src/main/java/com/studytrack/india/presentation/attendance/AttendanceRecordEditScreen.kt
+
+
+FILES TO MODIFY (9)
+-------------------
+app/src/main/java/com/studytrack/india/data/local/AppDatabase.kt                 (full replacement — VERSION=6)
+app/src/main/java/com/studytrack/india/data/local/migration/Migrations.kt        (full replacement — add MIGRATION_5_6)
+app/src/main/java/com/studytrack/india/data/local/CommonTypeConverters.kt        (full replacement — add AttendanceStatus + MarkedSource converters)
+app/src/main/java/com/studytrack/india/di/DatabaseModule.kt                      (full replacement — provide AttendanceRecordDao)
+app/src/main/java/com/studytrack/india/di/RepositoryModule.kt                    (full replacement — bind AttendanceRecordRepository)
+app/src/main/java/com/studytrack/india/presentation/navigation/Destinations.kt   (full replacement — add AttendanceSummary, AttendanceDetail, AttendanceRecordEdit)
+app/src/main/java/com/studytrack/india/presentation/navigation/AppNavHost.kt     (full replacement — register attendance routes; SubjectList callback signature gains onOpenAttendance + Home gains onOpenAttendance)
+app/src/main/java/com/studytrack/india/presentation/subject/SubjectListScreen.kt (full replacement — overflow gains "View attendance")
+app/src/main/java/com/studytrack/india/presentation/home/HomeStubScreen.kt       (full replacement — add Attendance ListItem)
+
+
+================================================================================
+CORE ENUMS
+================================================================================
+
+// app/src/main/java/com/studytrack/india/core/model/AttendanceStatus.kt
+package com.studytrack.india.core.model
+
+/**
+ * Status of a single attendance record. `countsAsAttended` is the math hook used by
+ * [com.studytrack.india.domain.usecase.attendance.CalculateSubjectAttendanceUseCase]:
+ *   PRESENT and EXCUSED → counted toward attended.
+ *   ABSENT and ON_LEAVE → not counted toward attended (but the slot is still HELD).
+ *
+ * EXCUSED is the medical-leave / condonation marker — used when the institution
+ * has approved an absence as "deemed present" for percentage purposes. The user
+ * marks this manually after their leave is approved.
+ *
+ * HOLIDAY is intentionally absent: holiday dates simply do not produce attendance
+ * records. Holiday filtering happens at the HELD-count stage, never as a record
+ * status.
+ */
+enum class AttendanceStatus(val displayName: String, val countsAsAttended: Boolean) {
+    PRESENT("Present", true),
+    ABSENT("Absent", false),
+    ON_LEAVE("On leave", false),
+    EXCUSED("Excused / Condoned", true)
+}
+
+
+// app/src/main/java/com/studytrack/india/core/model/MarkedSource.kt
+package com.studytrack.india.core.model
+
+/**
+ * Source channel that produced an attendance record. Tracked for audit + future
+ * "which records came from QR vs Geofence vs manual" analytics inside the app —
+ * never exfiltrated.
+ *
+ * BACKFILLED is for records the user created retroactively (date != markedAt date).
+ */
+enum class MarkedSource(val displayName: String) {
+    MANUAL("Manual"),
+    QR("QR scan"),
+    GEOFENCE("Geofence"),
+    AUTO_PROMPT("Auto-prompt"),
+    BACKFILLED("Backfilled")
+}
+
+
+// app/src/main/java/com/studytrack/india/core/model/AttendanceCategoryStatus.kt
+package com.studytrack.india.core.model
+
+/**
+ * Derived per-subject status from [com.studytrack.india.domain.usecase.attendance.CalculateSubjectAttendanceUseCase].
+ *
+ * Classification per non-negotiable rule #4 (CLAUDE.md):
+ *   DETAINED: maxAchievablePercent < threshold — recovery is mathematically
+ *     impossible (even attending all remaining sessions won't reach the bar).
+ *   AT_RISK:  currentPercent < threshold AND maxAchievablePercent >= threshold —
+ *     below the line now, but recoverable if the student attends remaining
+ *     sessions.
+ *   OK:       currentPercent >= threshold — currently meeting the bar.
+ */
+enum class AttendanceCategoryStatus(val displayName: String) {
+    OK("On track"),
+    AT_RISK("At risk"),
+    DETAINED("Detained")
+}
+
+
+================================================================================
+ROOM ENTITY + DAO
+================================================================================
+
+// app/src/main/java/com/studytrack/india/data/local/entity/AttendanceRecordEntity.kt
+package com.studytrack.india.data.local.entity
+
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import com.studytrack.india.core.model.AttendanceStatus
+import com.studytrack.india.core.model.MarkedSource
+import java.time.LocalDate
+
+/**
+ * One row per recorded attendance occurrence.
+ *
+ * Linkage:
+ *   subjectId — required, CASCADE delete (subject removal nukes its attendance).
+ *   slotId — nullable, SET NULL on slot deletion (so historic records survive
+ *       slot template edits / deletions; the record retains subject/date context).
+ *   postingId — nullable, SET NULL on posting deletion (same rationale).
+ *
+ * Exclusivity invariant (enforced by use cases, NOT by SQL — SQL can't express
+ * XOR efficiently):
+ *   exactly one of {slotId, postingId, both null} per row.
+ *
+ * hoursAttended is non-null iff postingId is non-null; null otherwise.
+ *
+ * Soft-uniqueness: at most one record per (subjectId, date, slotId-when-non-null)
+ * and one per (subjectId, date, postingId-when-non-null). Enforced by
+ * GetExistingAttendanceUseCase pre-check inside MarkAttendanceUseCase (no SQL
+ * partial-unique-index because SQLite NULL semantics in unique-constraints make
+ * it unreliable).
+ */
+@Entity(
+    tableName = "attendance_records",
+    foreignKeys = [
+        ForeignKey(
+            entity = SubjectEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["subjectId"],
+            onDelete = ForeignKey.CASCADE
+        ),
+        ForeignKey(
+            entity = ClassSlotEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["slotId"],
+            onDelete = ForeignKey.SET_NULL
+        ),
+        ForeignKey(
+            entity = ClinicalPostingEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["postingId"],
+            onDelete = ForeignKey.SET_NULL
+        )
+    ],
+    indices = [
+        Index(value = ["subjectId"]),
+        Index(value = ["date"]),
+        Index(value = ["slotId"]),
+        Index(value = ["postingId"]),
+        Index(value = ["subjectId", "date"])
+    ]
+)
+data class AttendanceRecordEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val subjectId: Long,
+    val date: LocalDate,
+    val slotId: Long?,
+    val postingId: Long?,
+    val status: AttendanceStatus,
+    val hoursAttended: Int?,
+    val markedAt: Long,
+    val markedSource: MarkedSource,
+    val notes: String?,
+    val createdAt: Long
+)
+
+
+// app/src/main/java/com/studytrack/india/data/local/dao/AttendanceRecordDao.kt
+package com.studytrack.india.data.local.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Update
+import com.studytrack.india.data.local.entity.AttendanceRecordEntity
+import kotlinx.coroutines.flow.Flow
+import java.time.LocalDate
+
+@Dao
+interface AttendanceRecordDao {
+
+    @Query("SELECT * FROM attendance_records WHERE subjectId = :subjectId ORDER BY date DESC, id DESC")
+    fun observeBySubject(subjectId: Long): Flow<List<AttendanceRecordEntity>>
+
+    @Query(
+        "SELECT * FROM attendance_records WHERE subjectId = :subjectId " +
+            "AND date BETWEEN :startInclusive AND :endInclusive ORDER BY date DESC, id DESC"
+    )
+    fun observeBySubjectInRange(
+        subjectId: Long,
+        startInclusive: LocalDate,
+        endInclusive: LocalDate
+    ): Flow<List<AttendanceRecordEntity>>
+
+    @Query(
+        "SELECT * FROM attendance_records WHERE subjectId = :subjectId " +
+            "AND date BETWEEN :startInclusive AND :endInclusive"
+    )
+    suspend fun getBySubjectInRange(
+        subjectId: Long,
+        startInclusive: LocalDate,
+        endInclusive: LocalDate
+    ): List<AttendanceRecordEntity>
+
+    @Query("SELECT * FROM attendance_records WHERE date = :date ORDER BY subjectId ASC, id ASC")
+    fun observeByDay(date: LocalDate): Flow<List<AttendanceRecordEntity>>
+
+    @Query("SELECT * FROM attendance_records WHERE id = :id LIMIT 1")
+    fun observeById(id: Long): Flow<AttendanceRecordEntity?>
+
+    @Query("SELECT * FROM attendance_records WHERE id = :id LIMIT 1")
+    suspend fun getById(id: Long): AttendanceRecordEntity?
+
+    @Query(
+        "SELECT * FROM attendance_records WHERE subjectId = :subjectId AND date = :date " +
+            "AND slotId IS :slotId AND postingId IS :postingId LIMIT 1"
+    )
+    suspend fun findExisting(
+        subjectId: Long,
+        date: LocalDate,
+        slotId: Long?,
+        postingId: Long?
+    ): AttendanceRecordEntity?
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(entity: AttendanceRecordEntity): Long
+
+    @Update
+    suspend fun update(entity: AttendanceRecordEntity)
+
+    @Query("DELETE FROM attendance_records WHERE id = :id")
+    suspend fun deleteById(id: Long): Int
+
+    @Query("DELETE FROM attendance_records WHERE subjectId = :subjectId")
+    suspend fun deleteBySubject(subjectId: Long): Int
+
+    @Query("DELETE FROM attendance_records")
+    suspend fun deleteAll()
+
+    @Query("SELECT COUNT(*) FROM attendance_records WHERE subjectId = :subjectId")
+    fun observeCountBySubject(subjectId: Long): Flow<Int>
+}
+
+
+================================================================================
+MIGRATION + APPDATABASE + DI (REPLACEMENTS)
+================================================================================
+
+// app/src/main/java/com/studytrack/india/data/local/migration/Migrations.kt   (REPLACES Module 7 version — appends MIGRATION_5_6)
+// (existing MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5 are preserved verbatim
+//  from Module 7 — paste them as-is, then add MIGRATION_5_6 below.)
+
+val MIGRATION_5_6: Migration = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `attendance_records` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `subjectId` INTEGER NOT NULL,
+                `date` TEXT NOT NULL,
+                `slotId` INTEGER,
+                `postingId` INTEGER,
+                `status` TEXT NOT NULL,
+                `hoursAttended` INTEGER,
+                `markedAt` INTEGER NOT NULL,
+                `markedSource` TEXT NOT NULL,
+                `notes` TEXT,
+                `createdAt` INTEGER NOT NULL,
+                FOREIGN KEY(`subjectId`) REFERENCES `subjects`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                FOREIGN KEY(`slotId`) REFERENCES `class_slots`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL,
+                FOREIGN KEY(`postingId`) REFERENCES `clinical_postings`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_attendance_records_subjectId` ON `attendance_records` (`subjectId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_attendance_records_date` ON `attendance_records` (`date`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_attendance_records_slotId` ON `attendance_records` (`slotId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_attendance_records_postingId` ON `attendance_records` (`postingId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_attendance_records_subjectId_date` ON `attendance_records` (`subjectId`, `date`)")
+    }
+}
+
+
+// app/src/main/java/com/studytrack/india/data/local/CommonTypeConverters.kt   (REPLACES Module 7 version — adds AttendanceStatus + MarkedSource)
+package com.studytrack.india.data.local
+
+import androidx.room.TypeConverter
+import com.studytrack.india.core.model.AttendanceStatus
+import com.studytrack.india.core.model.MarkedSource
+import com.studytrack.india.core.model.MbbsPhase
+import com.studytrack.india.core.model.MedicalClassType
+import com.studytrack.india.core.model.SessionType
+import com.studytrack.india.core.model.StudentProfile
+import com.studytrack.india.core.model.SubjectType
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+
+class CommonTypeConverters {
+    private val dateFmt: DateTimeFormatter = DateTimeFormatter.ISO_LOCAL_DATE
+    private val timeFmt: DateTimeFormatter = DateTimeFormatter.ISO_LOCAL_TIME
+    private val dateTimeFmt: DateTimeFormatter = DateTimeFormatter.ISO_LOCAL_DATE_TIME
+
+    @TypeConverter fun localDateToString(d: LocalDate?): String? = d?.format(dateFmt)
+    @TypeConverter fun stringToLocalDate(s: String?): LocalDate? = s?.let { LocalDate.parse(it, dateFmt) }
+
+    @TypeConverter fun localTimeToString(t: LocalTime?): String? = t?.format(timeFmt)
+    @TypeConverter fun stringToLocalTime(s: String?): LocalTime? = s?.let { LocalTime.parse(it, timeFmt) }
+
+    @TypeConverter fun localDateTimeToString(dt: LocalDateTime?): String? = dt?.format(dateTimeFmt)
+    @TypeConverter fun stringToLocalDateTime(s: String?): LocalDateTime? = s?.let { LocalDateTime.parse(it, dateTimeFmt) }
+
+    @TypeConverter fun dayOfWeekToInt(d: DayOfWeek?): Int? = d?.value
+    @TypeConverter fun intToDayOfWeek(i: Int?): DayOfWeek? = i?.let { DayOfWeek.of(it) }
+
+    @TypeConverter fun studentProfileToString(p: StudentProfile?): String? = p?.name
+    @TypeConverter fun stringToStudentProfile(s: String?): StudentProfile? = s?.let { StudentProfile.valueOf(it) }
+
+    @TypeConverter fun mbbsPhaseToString(p: MbbsPhase?): String? = p?.name
+    @TypeConverter fun stringToMbbsPhase(s: String?): MbbsPhase? = s?.let { MbbsPhase.valueOf(it) }
+
+    @TypeConverter fun subjectTypeToString(p: SubjectType?): String? = p?.name
+    @TypeConverter fun stringToSubjectType(s: String?): SubjectType? = s?.let { SubjectType.valueOf(it) }
+
+    @TypeConverter fun medicalClassTypeToString(p: MedicalClassType?): String? = p?.name
+    @TypeConverter fun stringToMedicalClassType(s: String?): MedicalClassType? = s?.let { MedicalClassType.valueOf(it) }
+
+    @TypeConverter fun sessionTypeToString(p: SessionType?): String? = p?.name
+    @TypeConverter fun stringToSessionType(s: String?): SessionType? = s?.let { SessionType.valueOf(it) }
+
+    @TypeConverter fun attendanceStatusToString(p: AttendanceStatus?): String? = p?.name
+    @TypeConverter fun stringToAttendanceStatus(s: String?): AttendanceStatus? = s?.let { AttendanceStatus.valueOf(it) }
+
+    @TypeConverter fun markedSourceToString(p: MarkedSource?): String? = p?.name
+    @TypeConverter fun stringToMarkedSource(s: String?): MarkedSource? = s?.let { MarkedSource.valueOf(it) }
+}
+
+
+// app/src/main/java/com/studytrack/india/data/local/AppDatabase.kt   (REPLACES Module 7 version)
+// Add AttendanceRecordEntity to entities array; bump VERSION to 6; add MIGRATION_5_6 to MIGRATIONS;
+// expose `abstract fun attendanceRecordDao(): AttendanceRecordDao`. Otherwise identical to Module 7.
+// (Full file shown verbatim:)
+package com.studytrack.india.data.local
+
+import androidx.room.Database
+import androidx.room.RoomDatabase
+import androidx.room.TypeConverters
+import androidx.room.migration.Migration
+import com.studytrack.india.data.local.dao.AcademicPeriodDao
+import com.studytrack.india.data.local.dao.AppSettingsDao
+import com.studytrack.india.data.local.dao.AttendanceRecordDao
+import com.studytrack.india.data.local.dao.ClassSlotDao
+import com.studytrack.india.data.local.dao.ClinicalPostingDao
+import com.studytrack.india.data.local.dao.HolidayDao
+import com.studytrack.india.data.local.dao.SubjectDao
+import com.studytrack.india.data.local.entity.AcademicPeriodEntity
+import com.studytrack.india.data.local.entity.AppSettingsEntity
+import com.studytrack.india.data.local.entity.AttendanceRecordEntity
+import com.studytrack.india.data.local.entity.ClassSlotEntity
+import com.studytrack.india.data.local.entity.ClinicalPostingEntity
+import com.studytrack.india.data.local.entity.HolidayEntity
+import com.studytrack.india.data.local.entity.SubjectEntity
+import com.studytrack.india.data.local.migration.MIGRATION_1_2
+import com.studytrack.india.data.local.migration.MIGRATION_2_3
+import com.studytrack.india.data.local.migration.MIGRATION_3_4
+import com.studytrack.india.data.local.migration.MIGRATION_4_5
+import com.studytrack.india.data.local.migration.MIGRATION_5_6
+
+@Database(
+    entities = [
+        AppSettingsEntity::class,
+        AcademicPeriodEntity::class,
+        HolidayEntity::class,
+        SubjectEntity::class,
+        ClassSlotEntity::class,
+        ClinicalPostingEntity::class,
+        AttendanceRecordEntity::class
+    ],
+    version = AppDatabase.VERSION,
+    exportSchema = true
+)
+@TypeConverters(CommonTypeConverters::class)
+abstract class AppDatabase : RoomDatabase() {
+
+    abstract fun appSettingsDao(): AppSettingsDao
+    abstract fun academicPeriodDao(): AcademicPeriodDao
+    abstract fun holidayDao(): HolidayDao
+    abstract fun subjectDao(): SubjectDao
+    abstract fun classSlotDao(): ClassSlotDao
+    abstract fun clinicalPostingDao(): ClinicalPostingDao
+    abstract fun attendanceRecordDao(): AttendanceRecordDao
+
+    companion object {
+        const val NAME: String = "studytrack.db"
+        const val VERSION: Int = 6
+
+        val MIGRATIONS: Array<Migration> = arrayOf(
+            MIGRATION_1_2,
+            MIGRATION_2_3,
+            MIGRATION_3_4,
+            MIGRATION_4_5,
+            MIGRATION_5_6
+        )
+    }
+}
+
+
+// app/src/main/java/com/studytrack/india/di/DatabaseModule.kt   (REPLACES Module 7 version — adds AttendanceRecordDao provider)
+// Same as Module 7 plus:
+//     @Provides fun provideAttendanceRecordDao(db: AppDatabase): AttendanceRecordDao = db.attendanceRecordDao()
+// (paste the Module 7 version verbatim with this line appended).
+
+
+// app/src/main/java/com/studytrack/india/di/RepositoryModule.kt   (REPLACES Module 7 version — adds bindAttendanceRecordRepository)
+// Same as Module 7 plus:
+//     @Binds @Singleton
+//     abstract fun bindAttendanceRecordRepository(impl: AttendanceRecordRepositoryImpl): AttendanceRecordRepository
+// (paste the Module 7 version verbatim with this binding appended).
+
+
+================================================================================
+DOMAIN MODELS
+================================================================================
+
+// app/src/main/java/com/studytrack/india/domain/model/AttendanceRecord.kt
+package com.studytrack.india.domain.model
+
+import com.studytrack.india.core.model.AttendanceStatus
+import com.studytrack.india.core.model.MarkedSource
+import java.time.LocalDate
+
+data class AttendanceRecord(
+    val id: Long,
+    val subjectId: Long,
+    val date: LocalDate,
+    val slotId: Long?,
+    val postingId: Long?,
+    val status: AttendanceStatus,
+    val hoursAttended: Int?,
+    val markedAt: Long,
+    val markedSource: MarkedSource,
+    val notes: String?,
+    val createdAt: Long
+) {
+    val countsAsAttended: Boolean get() = status.countsAsAttended
+    val isAdHoc: Boolean get() = slotId == null && postingId == null
+    val isPosting: Boolean get() = postingId != null
+
+    companion object {
+        const val MAX_NOTES_LENGTH: Int = 500
+        const val MAX_HOURS: Int = 24
+        const val MIN_HOURS: Int = 0
+    }
+}
+
+
+// app/src/main/java/com/studytrack/india/domain/model/AttendanceSummary.kt
+package com.studytrack.india.domain.model
+
+import com.studytrack.india.core.model.AttendanceCategoryStatus
+import com.studytrack.india.core.model.MedicalClassType
+import com.studytrack.india.core.model.SubjectType
+
+/**
+ * Per-subject computation result.
+ *
+ * currentPercent: held > 0 ? attended.toFloat() / held.toFloat() * 100 : 0
+ *   (held == 0 means no sessions yet — percent is undefined but exposed as 0.
+ *    UI distinguishes this via [hasAnyHeld].)
+ *
+ * maxAchievablePercent: scheduled > 0
+ *   ? (attended + remainingScheduled).toFloat() / scheduled.toFloat() * 100
+ *   : 100
+ *
+ * status: see [AttendanceCategoryStatus]. DETAINED is gated on maxAchievablePercent
+ * — never on currentPercent (non-negotiable rule #4).
+ */
+data class AttendanceSummary(
+    val subjectId: Long,
+    val subjectName: String,
+    val subjectCode: String,
+    val subjectColor: Int,
+    val subjectType: SubjectType?,
+    val classType: MedicalClassType?,
+    val totalHeld: Int,
+    val totalAttended: Int,
+    val totalScheduled: Int,
+    val currentPercent: Float,
+    val maxAchievablePercent: Float,
+    val status: AttendanceCategoryStatus,
+    val thresholdPercent: Float,
+    val postingProgress: List<PostingProgress>,
+    val totalHoursShort: Int
+) {
+    val remainingScheduled: Int get() = (totalScheduled - totalHeld).coerceAtLeast(0)
+    val hasAnyHeld: Boolean get() = totalHeld > 0
+    val isClinical: Boolean
+        get() = classType == MedicalClassType.CLINICAL_POSTING ||
+            classType == MedicalClassType.WARD_ROUND
+}
+
+
+// app/src/main/java/com/studytrack/india/domain/model/PillarSummary.kt
+package com.studytrack.india.domain.model
+
+import com.studytrack.india.core.model.AttendanceCategoryStatus
+
+/**
+ * Aggregated medical-pillar (Theory / Practical / Clinical) result. Each pillar is
+ * computed by summing held and attended across ALL subjects whose classType maps
+ * to that pillar — never averaged (non-negotiable rule #5).
+ *
+ * Pillar mapping:
+ *   THEORY pillar:   MedicalClassType in {THEORY, TUTORIAL}
+ *   PRACTICAL pillar: MedicalClassType == PRACTICAL
+ *   CLINICAL pillar: MedicalClassType in {CLINICAL_POSTING, WARD_ROUND}
+ */
+data class PillarSummary(
+    val pillar: Pillar,
+    val totalHeld: Int,
+    val totalAttended: Int,
+    val totalScheduled: Int,
+    val currentPercent: Float,
+    val maxAchievablePercent: Float,
+    val status: AttendanceCategoryStatus,
+    val thresholdPercent: Float,
+    val subjectCount: Int
+) {
+    enum class Pillar(val displayName: String) {
+        THEORY("Theory"),
+        PRACTICAL("Practical"),
+        CLINICAL("Clinical")
+    }
+}
+
+
+// app/src/main/java/com/studytrack/india/domain/model/PostingProgress.kt
+package com.studytrack.india.domain.model
+
+data class PostingProgress(
+    val postingId: Long,
+    val department: String,
+    val minHours: Int,
+    val hoursDone: Int,
+    val hoursShort: Int
+) {
+    val completionPercent: Float
+        get() = if (minHours > 0) hoursDone.toFloat() / minHours.toFloat() * 100f else 100f
+    val isComplete: Boolean get() = hoursShort == 0
+}
+
+
+================================================================================
+REPOSITORY
+================================================================================
+
+// app/src/main/java/com/studytrack/india/domain/repository/AttendanceRecordRepository.kt
+package com.studytrack.india.domain.repository
+
+import com.studytrack.india.domain.model.AttendanceRecord
+import kotlinx.coroutines.flow.Flow
+import java.time.LocalDate
+
+interface AttendanceRecordRepository {
+    fun observeBySubject(subjectId: Long): Flow<List<AttendanceRecord>>
+    fun observeBySubjectInRange(
+        subjectId: Long, startInclusive: LocalDate, endInclusive: LocalDate
+    ): Flow<List<AttendanceRecord>>
+    suspend fun getBySubjectInRange(
+        subjectId: Long, startInclusive: LocalDate, endInclusive: LocalDate
+    ): List<AttendanceRecord>
+    fun observeByDay(date: LocalDate): Flow<List<AttendanceRecord>>
+    fun observeById(id: Long): Flow<AttendanceRecord?>
+    suspend fun getById(id: Long): AttendanceRecord?
+    suspend fun findExisting(
+        subjectId: Long, date: LocalDate, slotId: Long?, postingId: Long?
+    ): AttendanceRecord?
+    suspend fun create(record: AttendanceRecord): Long
+    suspend fun update(record: AttendanceRecord)
+    suspend fun deleteById(id: Long): Int
+    suspend fun deleteBySubject(subjectId: Long): Int
+    suspend fun deleteAll()
+    fun observeCountBySubject(subjectId: Long): Flow<Int>
+}
+
+
+// app/src/main/java/com/studytrack/india/data/repository/AttendanceRecordRepositoryImpl.kt
+package com.studytrack.india.data.repository
+
+import com.studytrack.india.data.local.dao.AttendanceRecordDao
+import com.studytrack.india.data.local.entity.AttendanceRecordEntity
+import com.studytrack.india.domain.model.AttendanceRecord
+import com.studytrack.india.domain.repository.AttendanceRecordRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import java.time.LocalDate
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class AttendanceRecordRepositoryImpl @Inject constructor(
+    private val dao: AttendanceRecordDao
+) : AttendanceRecordRepository {
+
+    override fun observeBySubject(subjectId: Long): Flow<List<AttendanceRecord>> =
+        dao.observeBySubject(subjectId).map { list -> list.map { it.toDomain() } }
+
+    override fun observeBySubjectInRange(
+        subjectId: Long, startInclusive: LocalDate, endInclusive: LocalDate
+    ): Flow<List<AttendanceRecord>> =
+        dao.observeBySubjectInRange(subjectId, startInclusive, endInclusive)
+            .map { list -> list.map { it.toDomain() } }
+
+    override suspend fun getBySubjectInRange(
+        subjectId: Long, startInclusive: LocalDate, endInclusive: LocalDate
+    ): List<AttendanceRecord> =
+        dao.getBySubjectInRange(subjectId, startInclusive, endInclusive).map { it.toDomain() }
+
+    override fun observeByDay(date: LocalDate): Flow<List<AttendanceRecord>> =
+        dao.observeByDay(date).map { list -> list.map { it.toDomain() } }
+
+    override fun observeById(id: Long): Flow<AttendanceRecord?> =
+        dao.observeById(id).map { it?.toDomain() }
+
+    override suspend fun getById(id: Long): AttendanceRecord? = dao.getById(id)?.toDomain()
+
+    override suspend fun findExisting(
+        subjectId: Long, date: LocalDate, slotId: Long?, postingId: Long?
+    ): AttendanceRecord? =
+        dao.findExisting(subjectId, date, slotId, postingId)?.toDomain()
+
+    override suspend fun create(record: AttendanceRecord): Long =
+        dao.insert(record.toEntity(forceNewId = true))
+
+    override suspend fun update(record: AttendanceRecord) =
+        dao.update(record.toEntity(forceNewId = false))
+
+    override suspend fun deleteById(id: Long): Int = dao.deleteById(id)
+    override suspend fun deleteBySubject(subjectId: Long): Int = dao.deleteBySubject(subjectId)
+    override suspend fun deleteAll() = dao.deleteAll()
+    override fun observeCountBySubject(subjectId: Long): Flow<Int> = dao.observeCountBySubject(subjectId)
+
+    private fun AttendanceRecordEntity.toDomain(): AttendanceRecord = AttendanceRecord(
+        id = id, subjectId = subjectId, date = date, slotId = slotId, postingId = postingId,
+        status = status, hoursAttended = hoursAttended, markedAt = markedAt,
+        markedSource = markedSource, notes = notes, createdAt = createdAt
+    )
+
+    private fun AttendanceRecord.toEntity(forceNewId: Boolean): AttendanceRecordEntity = AttendanceRecordEntity(
+        id = if (forceNewId) 0L else id,
+        subjectId = subjectId, date = date, slotId = slotId, postingId = postingId,
+        status = status, hoursAttended = hoursAttended, markedAt = markedAt,
+        markedSource = markedSource, notes = notes, createdAt = createdAt
+    )
+}
+
+
+================================================================================
+USE CASES
+================================================================================
+
+// app/src/main/java/com/studytrack/india/domain/usecase/attendance/AttendanceSaveResult.kt
+package com.studytrack.india.domain.usecase.attendance
+
+sealed interface AttendanceSaveResult {
+    data class Success(val recordId: Long) : AttendanceSaveResult
+    data object SubjectNotFound : AttendanceSaveResult
+    data object SlotMismatch : AttendanceSaveResult       // slotId.subjectId != subjectId
+    data object PostingMismatch : AttendanceSaveResult    // postingId.subjectId != subjectId
+    data object ExclusivityViolation : AttendanceSaveResult  // both slotId and postingId set
+    data object HoursRequired : AttendanceSaveResult      // posting record without hours
+    data object HoursForbidden : AttendanceSaveResult     // non-posting record with hours
+    data object InvalidHours : AttendanceSaveResult       // hours out of [0, 24]
+    data object DuplicateRecord : AttendanceSaveResult    // existing record for same (subject, date, slot/posting)
+    data object DateOutOfPeriod : AttendanceSaveResult    // date < period.start or > period.end
+    data object NotFound : AttendanceSaveResult
+    data class Error(val message: String) : AttendanceSaveResult
+}
+
+
+// app/src/main/java/com/studytrack/india/domain/usecase/attendance/MarkAttendanceUseCase.kt
+package com.studytrack.india.domain.usecase.attendance
+
+import com.studytrack.india.core.debug.CrashReporter
+import com.studytrack.india.core.model.AttendanceStatus
+import com.studytrack.india.core.model.MarkedSource
+import com.studytrack.india.core.util.IndianClock
+import com.studytrack.india.domain.model.AttendanceRecord
+import com.studytrack.india.domain.repository.AcademicPeriodRepository
+import com.studytrack.india.domain.repository.AttendanceRecordRepository
+import com.studytrack.india.domain.repository.ClassSlotRepository
+import com.studytrack.india.domain.repository.ClinicalPostingRepository
+import com.studytrack.india.domain.repository.SubjectRepository
+import java.time.LocalDate
+import javax.inject.Inject
+
+class MarkAttendanceUseCase @Inject constructor(
+    private val attendanceRepo: AttendanceRecordRepository,
+    private val subjectRepo: SubjectRepository,
+    private val periodRepo: AcademicPeriodRepository,
+    private val slotRepo: ClassSlotRepository,
+    private val postingRepo: ClinicalPostingRepository,
+    private val clock: IndianClock,
+    private val crashReporter: CrashReporter
+) {
+    suspend operator fun invoke(
+        subjectId: Long,
+        date: LocalDate,
+        slotId: Long?,
+        postingId: Long?,
+        status: AttendanceStatus,
+        hoursAttended: Int?,
+        markedSource: MarkedSource,
+        notes: String?
+    ): AttendanceSaveResult {
+        val subject = subjectRepo.getById(subjectId) ?: return AttendanceSaveResult.SubjectNotFound
+
+        // Exclusivity
+        if (slotId != null && postingId != null) return AttendanceSaveResult.ExclusivityViolation
+
+        // Slot ownership
+        if (slotId != null) {
+            val slot = slotRepo.getById(slotId) ?: return AttendanceSaveResult.SlotMismatch
+            if (slot.subjectId != subjectId) return AttendanceSaveResult.SlotMismatch
+        }
+        // Posting ownership
+        if (postingId != null) {
+            val posting = postingRepo.getById(postingId) ?: return AttendanceSaveResult.PostingMismatch
+            if (posting.subjectId != subjectId) return AttendanceSaveResult.PostingMismatch
+        }
+
+        // Hours rules
+        if (postingId == null && hoursAttended != null) return AttendanceSaveResult.HoursForbidden
+        if (postingId != null && status.countsAsAttended && hoursAttended == null) {
+            return AttendanceSaveResult.HoursRequired
+        }
+        if (hoursAttended != null && (hoursAttended < AttendanceRecord.MIN_HOURS || hoursAttended > AttendanceRecord.MAX_HOURS)) {
+            return AttendanceSaveResult.InvalidHours
+        }
+
+        // Date within period
+        val period = periodRepo.getById(subject.academicPeriodId)
+        if (period != null) {
+            if (date.isBefore(period.startDate) || date.isAfter(period.endDate)) {
+                return AttendanceSaveResult.DateOutOfPeriod
+            }
+        }
+
+        // Duplicate guard
+        val existing = attendanceRepo.findExisting(subjectId, date, slotId, postingId)
+        if (existing != null) return AttendanceSaveResult.DuplicateRecord
+
+        val safeNotes = notes?.trim()?.takeIf { it.isNotEmpty() }?.take(AttendanceRecord.MAX_NOTES_LENGTH)
+        val nowMillis = clock.toEpochMillis(clock.currentDateTime())
+
+        return try {
+            val newId = attendanceRepo.create(
+                AttendanceRecord(
+                    id = 0L,
+                    subjectId = subjectId,
+                    date = date,
+                    slotId = slotId,
+                    postingId = postingId,
+                    status = status,
+                    hoursAttended = hoursAttended,
+                    markedAt = nowMillis,
+                    markedSource = markedSource,
+                    notes = safeNotes,
+                    createdAt = nowMillis
+                )
+            )
+            AttendanceSaveResult.Success(newId)
+        } catch (t: Throwable) {
+            crashReporter.recordCrash(t, "MarkAttendanceUseCase")
+            AttendanceSaveResult.Error(t.message ?: "Unknown")
+        }
+    }
+}
+
+
+// app/src/main/java/com/studytrack/india/domain/usecase/attendance/UpdateAttendanceUseCase.kt
+package com.studytrack.india.domain.usecase.attendance
+
+import com.studytrack.india.core.debug.CrashReporter
+import com.studytrack.india.core.model.AttendanceStatus
+import com.studytrack.india.domain.model.AttendanceRecord
+import com.studytrack.india.domain.repository.AttendanceRecordRepository
+import javax.inject.Inject
+
+class UpdateAttendanceUseCase @Inject constructor(
+    private val repo: AttendanceRecordRepository,
+    private val crashReporter: CrashReporter
+) {
+    /**
+     * Updates a record's mutable fields ONLY: status, hoursAttended, notes.
+     * subjectId, date, slotId, postingId, markedSource, markedAt, createdAt are
+     * locked to the existing row — caller cannot move a record between subjects /
+     * slots / postings. Reassignment is "delete + mark" by design.
+     */
+    suspend operator fun invoke(
+        id: Long,
+        status: AttendanceStatus,
+        hoursAttended: Int?,
+        notes: String?
+    ): AttendanceSaveResult {
+        val existing = repo.getById(id) ?: return AttendanceSaveResult.NotFound
+        if (existing.postingId == null && hoursAttended != null) return AttendanceSaveResult.HoursForbidden
+        if (existing.postingId != null && status.countsAsAttended && hoursAttended == null) {
+            return AttendanceSaveResult.HoursRequired
+        }
+        if (hoursAttended != null && (hoursAttended < AttendanceRecord.MIN_HOURS || hoursAttended > AttendanceRecord.MAX_HOURS)) {
+            return AttendanceSaveResult.InvalidHours
+        }
+        val safeNotes = notes?.trim()?.takeIf { it.isNotEmpty() }?.take(AttendanceRecord.MAX_NOTES_LENGTH)
+        return try {
+            repo.update(existing.copy(status = status, hoursAttended = hoursAttended, notes = safeNotes))
+            AttendanceSaveResult.Success(id)
+        } catch (t: Throwable) {
+            crashReporter.recordCrash(t, "UpdateAttendanceUseCase")
+            AttendanceSaveResult.Error(t.message ?: "Unknown")
+        }
+    }
+}
+
+
+// app/src/main/java/com/studytrack/india/domain/usecase/attendance/DeleteAttendanceUseCase.kt
+package com.studytrack.india.domain.usecase.attendance
+
+import com.studytrack.india.domain.repository.AttendanceRecordRepository
+import javax.inject.Inject
+
+class DeleteAttendanceUseCase @Inject constructor(
+    private val repo: AttendanceRecordRepository
+) {
+    suspend operator fun invoke(id: Long): Result =
+        if (repo.deleteById(id) > 0) Result.Success else Result.NotFound
+
+    sealed interface Result {
+        data object Success : Result
+        data object NotFound : Result
+    }
+}
+
+
+// app/src/main/java/com/studytrack/india/domain/usecase/attendance/GetAttendanceForSubjectUseCase.kt
+package com.studytrack.india.domain.usecase.attendance
+
+import com.studytrack.india.domain.model.AttendanceRecord
+import com.studytrack.india.domain.repository.AttendanceRecordRepository
+import kotlinx.coroutines.flow.Flow
+import java.time.LocalDate
+import javax.inject.Inject
+
+class GetAttendanceForSubjectUseCase @Inject constructor(
+    private val repo: AttendanceRecordRepository
+) {
+    operator fun invoke(subjectId: Long): Flow<List<AttendanceRecord>> = repo.observeBySubject(subjectId)
+    fun inRange(subjectId: Long, start: LocalDate, end: LocalDate): Flow<List<AttendanceRecord>> =
+        repo.observeBySubjectInRange(subjectId, start, end)
+}
+
+
+// app/src/main/java/com/studytrack/india/domain/usecase/attendance/GetAttendanceForDayUseCase.kt
+package com.studytrack.india.domain.usecase.attendance
+
+import com.studytrack.india.domain.model.AttendanceRecord
+import com.studytrack.india.domain.repository.AttendanceRecordRepository
+import kotlinx.coroutines.flow.Flow
+import java.time.LocalDate
+import javax.inject.Inject
+
+class GetAttendanceForDayUseCase @Inject constructor(
+    private val repo: AttendanceRecordRepository
+) {
+    operator fun invoke(date: LocalDate): Flow<List<AttendanceRecord>> = repo.observeByDay(date)
+}
+
+
+// app/src/main/java/com/studytrack/india/domain/usecase/attendance/GetExistingAttendanceUseCase.kt
+package com.studytrack.india.domain.usecase.attendance
+
+import com.studytrack.india.domain.model.AttendanceRecord
+import com.studytrack.india.domain.repository.AttendanceRecordRepository
+import java.time.LocalDate
+import javax.inject.Inject
+
+class GetExistingAttendanceUseCase @Inject constructor(
+    private val repo: AttendanceRecordRepository
+) {
+    suspend operator fun invoke(
+        subjectId: Long, date: LocalDate, slotId: Long?, postingId: Long?
+    ): AttendanceRecord? = repo.findExisting(subjectId, date, slotId, postingId)
+}
+
+
+// app/src/main/java/com/studytrack/india/domain/usecase/attendance/CalculatePostingProgressUseCase.kt
+package com.studytrack.india.domain.usecase.attendance
+
+import com.studytrack.india.domain.model.PostingProgress
+import com.studytrack.india.domain.repository.AttendanceRecordRepository
+import com.studytrack.india.domain.repository.ClinicalPostingRepository
+import javax.inject.Inject
+
+class CalculatePostingProgressUseCase @Inject constructor(
+    private val postingRepo: ClinicalPostingRepository,
+    private val attendanceRepo: AttendanceRecordRepository
+) {
+    suspend operator fun invoke(subjectId: Long): List<PostingProgress> {
+        val postings = postingRepo.observeBySubject(subjectId).firstSnapshot()
+        if (postings.isEmpty()) return emptyList()
+        // Pull all records for the subject; filter per posting.
+        val records = attendanceRepo.observeBySubject(subjectId).firstSnapshot()
+        return postings.map { posting ->
+            val hoursDone = records
+                .filter { it.postingId == posting.id }
+                .sumOf { it.hoursAttended ?: 0 }
+            PostingProgress(
+                postingId = posting.id,
+                department = posting.department,
+                minHours = posting.minHours,
+                hoursDone = hoursDone,
+                hoursShort = (posting.minHours - hoursDone).coerceAtLeast(0)
+            )
+        }
+    }
+
+    private suspend fun <T> kotlinx.coroutines.flow.Flow<List<T>>.firstSnapshot(): List<T> =
+        kotlinx.coroutines.flow.first(this)
+}
+
+
+// app/src/main/java/com/studytrack/india/domain/usecase/attendance/CalculateSubjectAttendanceUseCase.kt
+package com.studytrack.india.domain.usecase.attendance
+
+import com.studytrack.india.core.model.AttendanceCategoryStatus
+import com.studytrack.india.core.util.IndianClock
+import com.studytrack.india.domain.model.AttendanceRecord
+import com.studytrack.india.domain.model.AttendanceSummary
+import com.studytrack.india.domain.model.ClassSlot
+import com.studytrack.india.domain.model.PostingProgress
+import com.studytrack.india.domain.repository.AcademicPeriodRepository
+import com.studytrack.india.domain.repository.AppSettingsRepository
+import com.studytrack.india.domain.repository.AttendanceRecordRepository
+import com.studytrack.india.domain.repository.ClassSlotRepository
+import com.studytrack.india.domain.repository.ClinicalPostingRepository
+import com.studytrack.india.domain.repository.HolidayRepository
+import com.studytrack.india.domain.repository.SubjectRepository
+import java.time.LocalDate
+import javax.inject.Inject
+
+/**
+ * Per-subject % engine.
+ *
+ * One-shot `invoke(subjectId, asOfDate?)` suspend. ViewModels that want live updates
+ * combine the underlying flows themselves and re-invoke on change — this avoids a
+ * 7-source combine that would re-run the whole computation on every keystroke in
+ * Settings.
+ *
+ * Math (Float-division per rule #3):
+ *   heldFromSlots         = sum over slots of (slotOccurrences in [periodStart, cappedAsOf] - holidaysOnThatSlot's day)
+ *   remainingFromSlots    = sum over slots of (slotOccurrences in (cappedAsOf, periodEnd] - holidaysOnThatSlot's day)
+ *   adHocPast             = records where slotId==null && postingId==null && date in [periodStart, cappedAsOf]
+ *   totalHeld             = heldFromSlots + adHocPast.size
+ *   totalScheduled        = totalHeld + remainingFromSlots
+ *   totalAttended         = records.count { it.status.countsAsAttended }  (in [periodStart, cappedAsOf])
+ *   currentPercent        = totalHeld > 0 ? totalAttended.toFloat() / totalHeld.toFloat() * 100 : 0
+ *   maxAchievablePercent  = totalScheduled > 0 ? (totalAttended + remainingFromSlots).toFloat() / totalScheduled.toFloat() * 100 : 100
+ *
+ * Status (rule #4):
+ *   DETAINED if totalScheduled > 0 && maxAchievablePercent < threshold
+ *   AT_RISK  if totalHeld > 0 && currentPercent < threshold && status != DETAINED
+ *   OK       otherwise
+ */
+class CalculateSubjectAttendanceUseCase @Inject constructor(
+    private val subjectRepo: SubjectRepository,
+    private val periodRepo: AcademicPeriodRepository,
+    private val slotRepo: ClassSlotRepository,
+    private val postingRepo: ClinicalPostingRepository,
+    private val attendanceRepo: AttendanceRecordRepository,
+    private val holidayRepo: HolidayRepository,
+    private val settingsRepo: AppSettingsRepository,
+    private val clock: IndianClock
+) {
+    suspend operator fun invoke(subjectId: Long, asOfDate: LocalDate? = null): AttendanceSummary? {
+        val subject = subjectRepo.getById(subjectId) ?: return null
+        val period = periodRepo.getById(subject.academicPeriodId) ?: return null
+        val settings = settingsRepo.getOnce() ?: return null
+
+        val today = asOfDate ?: clock.currentDate()
+        val cappedAsOf = when {
+            today.isBefore(period.startDate) -> period.startDate
+            today.isAfter(period.endDate) -> period.endDate
+            else -> today
+        }
+
+        val slots = slotRepo.observeBySubject(subjectId).first()
+        val holidaysInPeriod = holidayRepo
+            .observeInRange(period.startDate, period.endDate)
+            .first()
+            .map { it.date }
+            .toSet()
+
+        val heldFromSlots = slots.sumOf { slot ->
+            countSlotOccurrencesInRange(slot, period.startDate, cappedAsOf) -
+                holidayHits(slot, period.startDate, cappedAsOf, holidaysInPeriod)
+        }
+        val remainingFromSlots: Int = if (cappedAsOf.isBefore(period.endDate)) {
+            slots.sumOf { slot ->
+                countSlotOccurrencesInRange(slot, cappedAsOf.plusDays(1), period.endDate) -
+                    holidayHits(slot, cappedAsOf.plusDays(1), period.endDate, holidaysInPeriod)
+            }
+        } else 0
+
+        val records = attendanceRepo.getBySubjectInRange(subjectId, period.startDate, cappedAsOf)
+        val adHocPast = records.count { it.slotId == null && it.postingId == null }
+        val totalAttended = records.count { it.countsAsAttended }
+
+        val totalHeld = heldFromSlots + adHocPast
+        val totalScheduled = totalHeld + remainingFromSlots
+
+        // Float division — rule #3.
+        val currentPercent: Float =
+            if (totalHeld > 0) totalAttended.toFloat() / totalHeld.toFloat() * 100f else 0f
+        val maxAchievablePercent: Float =
+            if (totalScheduled > 0) (totalAttended + remainingFromSlots).toFloat() / totalScheduled.toFloat() * 100f else 100f
+
+        // Posting progress (for clinical subjects). Records without postingId are filtered.
+        val postings = postingRepo.observeBySubject(subjectId).first()
+        val postingProgress: List<PostingProgress> = postings.map { posting ->
+            val hoursDone = records
+                .filter { it.postingId == posting.id }
+                .sumOf { it.hoursAttended ?: 0 }
+            PostingProgress(
+                postingId = posting.id,
+                department = posting.department,
+                minHours = posting.minHours,
+                hoursDone = hoursDone,
+                hoursShort = (posting.minHours - hoursDone).coerceAtLeast(0)
+            )
+        }
+        val totalHoursShort = postingProgress.sumOf { it.hoursShort }
+
+        val threshold = settings.attendanceThreshold
+        // Rule #4: DETAINED gated on maxAchievable, NOT current.
+        val status: AttendanceCategoryStatus = when {
+            totalScheduled > 0 && maxAchievablePercent < threshold -> AttendanceCategoryStatus.DETAINED
+            totalHeld > 0 && currentPercent < threshold -> AttendanceCategoryStatus.AT_RISK
+            else -> AttendanceCategoryStatus.OK
+        }
+
+        return AttendanceSummary(
+            subjectId = subjectId,
+            subjectName = subject.name,
+            subjectCode = subject.code,
+            subjectColor = subject.subjectColor,
+            subjectType = subject.subjectType,
+            classType = subject.classType,
+            totalHeld = totalHeld,
+            totalAttended = totalAttended,
+            totalScheduled = totalScheduled,
+            currentPercent = currentPercent,
+            maxAchievablePercent = maxAchievablePercent,
+            status = status,
+            thresholdPercent = threshold,
+            postingProgress = postingProgress,
+            totalHoursShort = totalHoursShort
+        )
+    }
+
+    private fun countSlotOccurrencesInRange(slot: ClassSlot, start: LocalDate, end: LocalDate): Int {
+        if (start.isAfter(end)) return 0
+        var count = 0
+        var date = start
+        while (!date.isAfter(end)) {
+            if (date.dayOfWeek == slot.dayOfWeek) count++
+            date = date.plusDays(1)
+        }
+        return count
+    }
+
+    private fun holidayHits(
+        slot: ClassSlot, start: LocalDate, end: LocalDate, holidays: Set<LocalDate>
+    ): Int = holidays.count { d ->
+        d.dayOfWeek == slot.dayOfWeek && !d.isBefore(start) && !d.isAfter(end)
+    }
+
+    private suspend fun <T> kotlinx.coroutines.flow.Flow<T>.first(): T = kotlinx.coroutines.flow.first(this)
+}
+
+
+// app/src/main/java/com/studytrack/india/domain/usecase/attendance/CalculatePillarAttendanceUseCase.kt
+package com.studytrack.india.domain.usecase.attendance
+
+import com.studytrack.india.core.model.AttendanceCategoryStatus
+import com.studytrack.india.core.model.MedicalClassType
+import com.studytrack.india.domain.model.AttendanceSummary
+import com.studytrack.india.domain.model.PillarSummary
+import com.studytrack.india.domain.repository.AppSettingsRepository
+import com.studytrack.india.domain.usecase.subject.GetAllSubjectsForActivePeriodUseCase
+import java.time.LocalDate
+import javax.inject.Inject
+
+/**
+ * Medical pillar aggregator. Honors non-negotiable rule #5: theory, practical, and
+ * clinical % are computed INDEPENDENTLY by summing held/attended counts per pillar
+ * — never by averaging the per-subject percentages.
+ *
+ * Pillar mapping is intentional and lossy: TUTORIAL rolls up into THEORY (because
+ * NMC counts tutorials as didactic), WARD_ROUND into CLINICAL. PRACTICAL stays its
+ * own pillar.
+ *
+ * Returns ALL three pillars (THEORY, PRACTICAL, CLINICAL) even if a pillar has no
+ * subjects — those come back with totalHeld=0, currentPercent=0, status=OK so the
+ * UI can render an "—" placeholder.
+ */
+class CalculatePillarAttendanceUseCase @Inject constructor(
+    private val getSubjectsForActivePeriod: GetAllSubjectsForActivePeriodUseCase,
+    private val calculateSubjectAttendance: CalculateSubjectAttendanceUseCase,
+    private val settingsRepo: AppSettingsRepository
+) {
+    suspend operator fun invoke(asOfDate: LocalDate? = null): List<PillarSummary> {
+        val subjects = getSubjectsForActivePeriod().first()
+        val settings = settingsRepo.getOnce() ?: return emptyList()
+        val threshold = settings.attendanceThreshold
+
+        // Aggregate per pillar.
+        data class Bucket(var held: Int = 0, var attended: Int = 0, var scheduled: Int = 0, var count: Int = 0)
+        val buckets = mapOf(
+            PillarSummary.Pillar.THEORY to Bucket(),
+            PillarSummary.Pillar.PRACTICAL to Bucket(),
+            PillarSummary.Pillar.CLINICAL to Bucket()
+        )
+
+        subjects.forEach { subject ->
+            val pillar = pillarOf(subject.classType) ?: return@forEach
+            val summary: AttendanceSummary = calculateSubjectAttendance(subject.id, asOfDate) ?: return@forEach
+            val b = buckets[pillar]!!
+            b.held += summary.totalHeld
+            b.attended += summary.totalAttended
+            b.scheduled += summary.totalScheduled
+            b.count++
+        }
+
+        return PillarSummary.Pillar.values().map { pillar ->
+            val b = buckets[pillar]!!
+            val currentPercent: Float =
+                if (b.held > 0) b.attended.toFloat() / b.held.toFloat() * 100f else 0f
+            val remaining = (b.scheduled - b.held).coerceAtLeast(0)
+            val maxAchievablePercent: Float =
+                if (b.scheduled > 0) (b.attended + remaining).toFloat() / b.scheduled.toFloat() * 100f else 100f
+            val status: AttendanceCategoryStatus = when {
+                b.scheduled > 0 && maxAchievablePercent < threshold -> AttendanceCategoryStatus.DETAINED
+                b.held > 0 && currentPercent < threshold -> AttendanceCategoryStatus.AT_RISK
+                else -> AttendanceCategoryStatus.OK
+            }
+            PillarSummary(
+                pillar = pillar,
+                totalHeld = b.held,
+                totalAttended = b.attended,
+                totalScheduled = b.scheduled,
+                currentPercent = currentPercent,
+                maxAchievablePercent = maxAchievablePercent,
+                status = status,
+                thresholdPercent = threshold,
+                subjectCount = b.count
+            )
+        }
+    }
+
+    private fun pillarOf(classType: MedicalClassType?): PillarSummary.Pillar? = when (classType) {
+        MedicalClassType.THEORY, MedicalClassType.TUTORIAL -> PillarSummary.Pillar.THEORY
+        MedicalClassType.PRACTICAL -> PillarSummary.Pillar.PRACTICAL
+        MedicalClassType.CLINICAL_POSTING, MedicalClassType.WARD_ROUND -> PillarSummary.Pillar.CLINICAL
+        null -> null
+    }
+
+    private suspend fun <T> kotlinx.coroutines.flow.Flow<T>.first(): T = kotlinx.coroutines.flow.first(this)
+}
+
+
+================================================================================
+PRESENTATION — UI STATES + EVENTS
+================================================================================
+
+// app/src/main/java/com/studytrack/india/presentation/attendance/AttendanceSummaryUiState.kt
+package com.studytrack.india.presentation.attendance
+
+import com.studytrack.india.domain.model.AcademicPeriod
+import com.studytrack.india.domain.model.AttendanceSummary
+import com.studytrack.india.domain.model.PillarSummary
+
+data class AttendanceSummaryUiState(
+    val isLoading: Boolean = true,
+    val activePeriod: AcademicPeriod? = null,
+    val isMedical: Boolean = false,
+    val subjects: List<AttendanceSummary> = emptyList(),
+    val pillars: List<PillarSummary> = emptyList(),
+    val errorMessage: String? = null
+) {
+    val hasActivePeriod: Boolean get() = activePeriod != null
+}
+
+
+// app/src/main/java/com/studytrack/india/presentation/attendance/AttendanceDetailUiState.kt
+package com.studytrack.india.presentation.attendance
+
+import com.studytrack.india.domain.model.AttendanceRecord
+import com.studytrack.india.domain.model.AttendanceSummary
+import com.studytrack.india.domain.model.Subject
+
+data class AttendanceDetailUiState(
+    val isLoading: Boolean = true,
+    val subject: Subject? = null,
+    val summary: AttendanceSummary? = null,
+    val records: List<AttendanceRecord> = emptyList(),
+    val errorMessage: String? = null,
+    val notFound: Boolean = false
+)
+
+
+// app/src/main/java/com/studytrack/india/presentation/attendance/AttendanceRecordEditUiState.kt
+package com.studytrack.india.presentation.attendance
+
+import com.studytrack.india.core.model.AttendanceStatus
+import com.studytrack.india.domain.model.ClassSlot
+import com.studytrack.india.domain.model.ClinicalPosting
+import com.studytrack.india.domain.model.Subject
+import java.time.LocalDate
+
+data class AttendanceRecordEditUiState(
+    val isLoading: Boolean = true,
+    val isEditing: Boolean = false,
+    val subject: Subject? = null,
+    val availableSlots: List<ClassSlot> = emptyList(),
+    val availablePostings: List<ClinicalPosting> = emptyList(),
+    val date: LocalDate? = null,
+    val selectedSlotId: Long? = null,
+    val selectedPostingId: Long? = null,
+    val status: AttendanceStatus = AttendanceStatus.PRESENT,
+    val hoursText: String = "",
+    val notes: String = "",
+    val isSubmitting: Boolean = false,
+    val dateError: String? = null,
+    val linkError: String? = null,
+    val hoursError: String? = null,
+    val generalError: String? = null
+) {
+    val isPostingLinked: Boolean get() = selectedPostingId != null
+    val canSave: Boolean
+        get() = !isLoading && !isSubmitting && subject != null && date != null
+}
+
+sealed interface AttendanceRecordEditEvent {
+    data object Saved : AttendanceRecordEditEvent
+    data object NotFound : AttendanceRecordEditEvent
+    data object SubjectNotFound : AttendanceRecordEditEvent
+}
+
+
+================================================================================
+PRESENTATION — VIEW MODELS
+================================================================================
+
+// app/src/main/java/com/studytrack/india/presentation/attendance/AttendanceSummaryViewModel.kt
+// Hilt VM. Injects: GetActivePeriodUseCase, GetAllSubjectsForActivePeriodUseCase,
+//   CalculateSubjectAttendanceUseCase, CalculatePillarAttendanceUseCase, IndianClock,
+//   AppSettingsRepository.
+//
+// Strategy: combine(activePeriod, subjects-flow, attendance-records-flow,
+//   holidays-flow, slots-flow-keyed-per-subject, postings-flow-keyed-per-subject,
+//   settings-flow) is too wide. Instead the VM watches:
+//     - activePeriod (Flow)
+//     - subjects (Flow)
+//     - a `refreshTick` MutableStateFlow that the VM bumps whenever the
+//       attendance_records table emits (subscribed via AttendanceRecordRepository's
+//       per-subject flow merged onto one tick).
+//   On each tick, the VM re-invokes calculateSubjectAttendance(subject.id) for each
+//   subject sequentially (coroutine list) and emits the resulting list.
+//
+// Field surface:
+//   val uiState: StateFlow<AttendanceSummaryUiState>
+//   fun consumeError()
+//
+// Pillars are computed only when activePeriod.profileType == MEDICAL.
+
+// app/src/main/java/com/studytrack/india/presentation/attendance/AttendanceDetailViewModel.kt
+// Hilt VM scoped to a subjectId nav arg. Injects: SubjectRepository,
+//   GetAttendanceForSubjectUseCase, CalculateSubjectAttendanceUseCase,
+//   DeleteAttendanceUseCase, IndianClock.
+//
+// uiState combines subject + records + recalculated summary on every change to
+// attendance_records. Records list is sorted DESC by date then id.
+//
+// API:
+//   val uiState: StateFlow<AttendanceDetailUiState>
+//   val errorMessage: StateFlow<String?>
+//   fun onDeleteRecord(recordId: Long)
+//   fun consumeError()
+//
+// Companion: ARG_SUBJECT_ID = "subjectId".
+
+// app/src/main/java/com/studytrack/india/presentation/attendance/AttendanceRecordEditViewModel.kt
+// Hilt VM. Injects: SavedStateHandle (subjectId, recordId), SubjectRepository,
+//   ClassSlotRepository, ClinicalPostingRepository, AcademicPeriodRepository,
+//   MarkAttendanceUseCase, UpdateAttendanceUseCase, GetExistingAttendanceUseCase,
+//   IndianClock.
+//
+// init: loads subject + slots + postings + settings (for period gate). If editing,
+// loads existing record and pre-populates form. If subjectId invalid → emits
+// SubjectNotFound. If recordId invalid (editing mode) → emits NotFound.
+//
+// API:
+//   val uiState: StateFlow<AttendanceRecordEditUiState>
+//   val events: SharedFlow<AttendanceRecordEditEvent>
+//   fun onDateChange(date: LocalDate)
+//   fun onSlotChange(slotId: Long?)             // setting non-null clears postingId
+//   fun onPostingChange(postingId: Long?)       // setting non-null clears slotId
+//   fun onStatusChange(status: AttendanceStatus)
+//   fun onHoursChange(value: String)            // digits-only, max 2 chars
+//   fun onNotesChange(value: String)            // max 500 chars
+//   fun onSave()
+//
+// Companion: ARG_SUBJECT_ID, ARG_RECORD_ID, NEW_RECORD_SENTINEL = -1L,
+//            ARG_DATE_PRESET (optional, ISO date string — for deep-link mark flows).
+
+
+================================================================================
+COMPOSE SCREENS — high level
+================================================================================
+
+AttendanceSummaryScreen.kt:
+- TopAppBar: "Attendance" + active period name; back nav icon.
+- FAB to add an ad-hoc record (navigates to AttendanceRecordEdit with no subject
+  pre-selected — picker appears).
+- Body:
+    isLoading → CircularProgressIndicator.
+    !hasActivePeriod → centered "No active period." with hint to Settings.
+    Otherwise → LazyColumn:
+      - If isMedical && pillars.isNotEmpty(), top section "Pillars" with three
+        cards (THEORY, PRACTICAL, CLINICAL) rendered as rows showing current% (large),
+        max% (small), held / attended counts, status badge (OK green / AT_RISK amber
+        / DETAINED red).
+      - Section "Subjects": one card per subject. Card has:
+          * Left 6dp color stripe (Color(subject.subjectColor)).
+          * Subject name + code.
+          * Right side: current% (titleLarge) + maxAchievable% (bodySmall, only if
+            currentPercent < threshold or status != OK).
+          * Status chip (Surface with errorContainer for DETAINED, tertiaryContainer
+            for AT_RISK, secondaryContainer for OK).
+          * For clinical subjects with totalHoursShort > 0:
+              subtitle text "X hrs short of completing posting(s)".
+          * tap → AttendanceDetail.
+- Snackbar on errorMessage.
+
+AttendanceDetailScreen.kt:
+- TopAppBar: subject.name + subject.code, back nav.
+- FAB: "+ Add record" → AttendanceRecordEdit for this subject.
+- Body:
+    isLoading → progress.
+    notFound → "Subject not found." centered.
+    Otherwise → ScrollableColumn:
+      - Header card:
+          * Current % large (color-coded by status).
+          * Max achievable % below (small).
+          * Threshold reference (e.g. "Threshold: 75%").
+          * Status pill.
+          * Held / Attended / Scheduled numeric row.
+      - If subject.isClinical (or postingProgress.isNotEmpty()):
+          Section "Posting progress" with each posting as a row:
+            * Dept name.
+            * LinearProgressIndicator showing hoursDone/minHours.
+            * "X / Y hrs" text. If hoursShort > 0, "X hrs short" in error color.
+      - Section "Records" (chronological):
+          LazyColumn / Column of record rows:
+            * Date (DD/MM/YYYY) + dayOfWeek label.
+            * Status badge.
+            * Slot context: if slotId != null, "Slot 09:00-10:00, Room A1".
+              If postingId != null, "Posting: General Medicine, 4 hrs".
+              Else "Ad-hoc".
+            * Source badge (e.g. "Manual", "QR").
+            * Overflow → Edit / Delete.
+
+AttendanceRecordEditScreen.kt:
+- TopAppBar: "Record attendance" / "Edit record" + Save action (canSave gates) + back.
+- Events Saved/NotFound/SubjectNotFound → onBack.
+- Body (scrollable Column):
+    * If subject == null but VM is loading, render progress.
+    * Read-only Text "Subject: ${subject.name} (${subject.code})".
+    * DatePickerField (Module 3) for date.
+    * Linkage section: two ExposedDropdownMenuBox or RadioGroup-like UI:
+        Slot dropdown (entries: "None / Ad-hoc" + each ClassSlot rendered as
+          "${dayOfWeek} ${startTime}-${endTime} ${roomNumber.orEmpty()}").
+          If posting dropdown has selection, slot dropdown is disabled.
+        Posting dropdown (entries: "None" + each ClinicalPosting rendered as
+          "${department} (${startDate}→${endDate}, ${minHours} hrs)").
+          Only visible if availablePostings.isNotEmpty(). If slot dropdown has a
+          selection other than None, posting dropdown is disabled.
+        linkError below if both selected (defensive — onSlotChange/onPostingChange
+        clear the other).
+    * Status RadioButton row: PRESENT, ABSENT, ON_LEAVE, EXCUSED. Default PRESENT.
+    * If isPostingLinked && status.countsAsAttended:
+        OutlinedTextField "Hours attended" with digits-only filter, max 2 chars,
+        hoursError support.
+    * OutlinedTextField "Notes (optional)" multiline, max 500.
+    * generalError text in error color if present.
+
+
+================================================================================
+SUBJECT LIST SCREEN — overflow extension
+================================================================================
+
+SubjectListScreen.kt: full replacement. Identical to Module 7's version EXCEPT the
+overflow menu adds "View attendance" between "Manage postings" and "Delete":
+
+    DropdownMenuItem("Manage slots") → onOpenSlots(subject.id)
+    if (showPostings) DropdownMenuItem("Manage postings") → onOpenPostings(subject.id)
+    DropdownMenuItem("View attendance") → onOpenAttendance(subject.id)
+    DropdownMenuItem("Delete") → onDelete(subject)
+
+SubjectListScreen composable gains a fifth parameter:
+    onOpenAttendance: (Long) -> Unit
+
+SubjectCard inner composable gains:
+    onOpenAttendance: () -> Unit
+
+AppNavHost wires `onOpenAttendance` to navigate to
+`Destinations.AttendanceDetail.build(subjectId)`.
+
+The cascade-warning AlertDialog text is updated again:
+  "Deleting ${target.name} will also delete all attendance records, slots,
+   postings, and log entries linked to it. This cannot be undone."
+
+(Earlier copies of the dialog text included "log entries" pre-emptively; Module 12
+will own the actual logbook table.)
+
+
+================================================================================
+HOME STUB SCREEN — Attendance entry
+================================================================================
+
+HomeStubScreen.kt: full replacement. Same as Module 6's HomeStubScreen replacement
+(via HomeStubViewModel showing active period + subject count) PLUS:
+
+  - A second ListItem below "Subjects" titled "Attendance" with a chart-like icon
+    (Icons.Outlined.BarChart). Subtitle: "View % per subject and pillar".
+    Clicking it calls `onOpenAttendance()` (new parameter on HomeStubScreen).
+
+HomeStubScreen gains parameter `onOpenAttendance: () -> Unit`.
+AppNavHost wires it to navigate to `Destinations.AttendanceSummary.route`.
+
+
+================================================================================
+NAVIGATION
+================================================================================
+
+Destinations additions:
+    data object AttendanceSummary : Destinations("attendance_summary")
+    data object AttendanceDetail : Destinations("attendance_detail/{subjectId}") {
+        fun build(subjectId: Long): String = "attendance_detail/$subjectId"
+    }
+    data object AttendanceRecordEdit : Destinations("attendance_record_edit?subjectId={subjectId}&recordId={recordId}") {
+        fun build(subjectId: Long?, recordId: Long?): String =
+            "attendance_record_edit?subjectId=${subjectId ?: -1L}&recordId=${recordId ?: -1L}"
+    }
+
+AppNavHost additions:
+    composable(Destinations.AttendanceSummary.route) {
+        AttendanceSummaryScreen(
+            onBack = { navController.popBackStack() },
+            onAddRecord = {
+                navController.navigate(Destinations.AttendanceRecordEdit.build(null, null))
+            },
+            onOpenSubject = { id ->
+                navController.navigate(Destinations.AttendanceDetail.build(id))
+            }
+        )
+    }
+    composable(
+        route = Destinations.AttendanceDetail.route,
+        arguments = listOf(navArgument("subjectId") { type = NavType.LongType })
+    ) { backStackEntry ->
+        val subjectId = backStackEntry.arguments?.getLong("subjectId") ?: -1L
+        AttendanceDetailScreen(
+            onBack = { navController.popBackStack() },
+            onAddRecord = {
+                navController.navigate(Destinations.AttendanceRecordEdit.build(subjectId, null))
+            },
+            onEditRecord = { recordId ->
+                navController.navigate(Destinations.AttendanceRecordEdit.build(subjectId, recordId))
+            }
+        )
+    }
+    composable(
+        route = Destinations.AttendanceRecordEdit.route,
+        arguments = listOf(
+            navArgument("subjectId") {
+                type = NavType.LongType; defaultValue = -1L
+            },
+            navArgument("recordId") {
+                type = NavType.LongType; defaultValue = -1L
+            }
+        )
+    ) {
+        AttendanceRecordEditScreen(
+            onBack = { navController.popBackStack() },
+            onSaved = { navController.popBackStack() }
+        )
+    }
+
+SubjectList composable callback signature in AppNavHost gains:
+    onOpenAttendance = { id -> navController.navigate(Destinations.AttendanceDetail.build(id)) }
+
+Home composable callback gains:
+    onOpenAttendance = { navController.navigate(Destinations.AttendanceSummary.route) }
+
+
+================================================================================
+BUSINESS LOGIC RULES
+================================================================================
+1. AppDatabase.VERSION = 6. MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3,
+   MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6). No destructive fallback.
+2. AttendanceRecordEntity foreign keys: subjects.id CASCADE, class_slots.id SET NULL,
+   clinical_postings.id SET NULL. Subject deletion wipes attendance; slot/posting
+   deletion preserves the historical record but nulls the link.
+3. Exclusivity invariant (slotId XOR postingId XOR neither) is enforced by
+   MarkAttendanceUseCase. Both-set → ExclusivityViolation.
+4. Hours rules:
+     - postingId == null && hoursAttended != null → HoursForbidden.
+     - postingId != null && status.countsAsAttended && hoursAttended == null → HoursRequired.
+     - hoursAttended != null && (hoursAttended < 0 || hoursAttended > 24) → InvalidHours.
+5. Date validation:
+     - record.date must lie within subject.period.[startDate, endDate] → DateOutOfPeriod.
+6. Duplicate guard: findExisting(subjectId, date, slotId, postingId) → DuplicateRecord
+   if already present.
+7. UpdateAttendanceUseCase locks subjectId, date, slotId, postingId, markedSource,
+   markedAt, createdAt to the existing row. Only status / hoursAttended / notes
+   mutate.
+8. CalculateSubjectAttendanceUseCase math invariants (rules #3 #4 #5 #7):
+     - All percent divisions use `.toFloat()` (rule #3).
+     - DETAINED is gated on maxAchievablePercent < threshold (rule #4).
+     - Theory / practical / clinical are aggregated independently per pillar in
+       CalculatePillarAttendanceUseCase (rule #5).
+     - Held count subtracts holiday occurrences via HolidayRepository.observeInRange
+       (rule #7). Holidays never count as held.
+9. Ad-hoc records (slotId == null && postingId == null) contribute to BOTH held
+   AND attended (if status.countsAsAttended). They cannot lower the percentage —
+   only maintain or raise it.
+10. Cross-midnight slots are NOT possible (Module 7 forbade them). Held-count math
+    therefore does not handle them.
+11. HolidayRepository.observeInRange returns holidays whose date falls on the
+    slot's dayOfWeek — these are the ones counted out. Holidays on other days do
+    not affect the slot.
+12. asOfDate clamping: invocations before period.startDate use period.startDate;
+    after period.endDate use period.endDate.
+13. MarkedSource defaults are caller-driven: AttendanceRecordEditScreen passes
+    MarkedSource.MANUAL for new records and preserves the existing source on edit.
+14. Status defaults to PRESENT in AttendanceRecordEditViewModel for new records.
+15. Notes trimmed, max 500 chars.
+16. Hours field in UI uses digits-only filter, max 2 characters (24-hour ceiling).
+17. AttendanceSummaryScreen + AttendanceDetailScreen reactively recompute on any
+    attendance_records change (the per-subject Flow is the trigger).
+18. Threshold is read from AppSettings.attendanceThreshold (Module 2). Changes in
+    Settings propagate to all calculations on next emission of the settings Flow.
+19. INTERNET still forbidden. All calculations are local. No telemetry.
+
+
+================================================================================
+EDGE CASES
+================================================================================
+1. Subject with zero slots and zero posting and zero records → totalHeld=0,
+   currentPercent=0, totalScheduled=0, maxAchievable=100, status=OK. UI shows "—"
+   placeholder instead of "0%".
+2. New period starts today → period.startDate == today, cappedAsOf == today, but
+   no records yet → totalHeld may be 0 (depending on slots on this dayOfWeek not
+   yet "held" — semantically today's classes are pending until end-of-day).
+3. asOfDate before period.startDate → clamped to startDate. Same for after endDate.
+4. Holiday lands on slot's dayOfWeek inside period → subtracted from held count.
+5. Two slots on same day same subject (e.g. 9-10 lecture + 10-11 practical) →
+   counted separately in held; each requires its own attendance record.
+6. User marks PRESENT for a slot, then changes status to ABSENT → currentPercent
+   recomputes (attended-1).
+7. User marks ad-hoc EMERGENCY duty → adHocPast++, attended++ (if PRESENT) →
+   currentPercent goes up.
+8. Subject's parent period changes dates (PeriodEdit) → recomputation uses new
+   range. Old records outside the new range are ignored from the math (not
+   deleted).
+9. Slot deleted while attendance records reference it → slotId set to NULL in the
+   record (SET NULL FK). The record now looks like an ad-hoc record in the UI
+   but its history is preserved.
+10. Posting deleted with attendance records → postingId set to NULL,
+    hoursAttended preserved on the row. The record becomes ad-hoc-ish; the
+    posting progress for the now-deleted posting is no longer rendered.
+11. Profile flip MEDICAL → ENGINEERING with attendance records present → records
+    survive (subject FK still valid; period is just hidden from GetActivePeriod).
+    Switching back restores visibility.
+12. Marking attendance for a date < period.startDate or > period.endDate →
+    DateOutOfPeriod error.
+13. Marking duplicate record for same (subject, date, slot) → DuplicateRecord →
+    UI shows snackbar "This slot already has a record for this date".
+14. Posting record without hours when status=PRESENT → HoursRequired → UI shows
+    hoursError "Hours attended is required for posting records".
+15. Non-posting record with hours → HoursForbidden → UI shows hoursError
+    "Hours only apply to posting records".
+16. hoursAttended > 24 → InvalidHours.
+17. hoursAttended < 0 (impossible via UI but defensive) → InvalidHours.
+18. Subject deleted while AttendanceDetailScreen open → observeById emits null →
+    notFound=true → "Subject not found." rendered → back button.
+19. attendanceThreshold changed in Settings (e.g. 75 → 65) → all summaries
+    recompute next emission. Subjects that were AT_RISK at 75% may now be OK at
+    65%.
+20. 200+ attendance records on a subject → LazyColumn handles. CalculateSubject
+    summary iterates records once O(n) — fine.
+21. Pillar aggregation when zero subjects map to that pillar (e.g. PHASE_1
+    student has no CLINICAL subjects yet) → CLINICAL pillar has totalHeld=0,
+    subjectCount=0, status=OK, currentPercent=0. UI renders "—".
+22. Holiday added during running period → recompute lowers held count → percent
+    may go UP (you missed a holiday class, but it shouldn't have counted). UI
+    reflects on next emission.
+23. Settings or period not loaded yet on cold start → use case returns null →
+    summary screen shows isLoading=true → resolves on first Flow emit.
+
+
+================================================================================
+INTEGRATION CONTRACT
+================================================================================
+Exposes:
+- AttendanceStatus, MarkedSource, AttendanceCategoryStatus enums (core.model)
+- AttendanceRecord, AttendanceSummary, PillarSummary, PostingProgress (domain.model)
+- AttendanceRecordRepository (@Singleton, bound)
+- AttendanceSaveResult sealed interface
+- MarkAttendanceUseCase, UpdateAttendanceUseCase, DeleteAttendanceUseCase,
+  GetAttendanceForSubjectUseCase, GetAttendanceForDayUseCase,
+  GetExistingAttendanceUseCase
+- CalculateSubjectAttendanceUseCase (the headline use case)
+- CalculatePillarAttendanceUseCase
+- CalculatePostingProgressUseCase
+- MIGRATION_5_6
+- Destinations.AttendanceSummary.route, AttendanceDetail, AttendanceRecordEdit
+
+Consumes:
+- IndianClock (asOfDate default + markedAt/createdAt)
+- StudentProfile (medical pillar gate in AttendanceSummaryViewModel)
+- AppSettingsRepository (attendanceThreshold)
+- AcademicPeriodRepository (period boundaries for held math + date validation)
+- HolidayRepository (rule #7 — IsHolidayUseCase under the hood, but the use case
+  uses observeInRange for batch subtraction)
+- SubjectRepository (name, color, classType, subjectType)
+- ClassSlotRepository (slot occurrences in range)
+- ClinicalPostingRepository (per-posting hours math)
+- CrashReporter (Module 4) — wraps create/update use cases
+
+Module 9 (GPS Geofencing) will:
+- Inject MarkAttendanceUseCase with markedSource = GEOFENCE.
+- Honor IsHolidayUseCase before triggering the prompt.
+
+Module 10 (QR Code Scanning) will:
+- Inject MarkAttendanceUseCase with markedSource = QR.
+- Use the QR payload's slotId to bind.
+
+Module 11 (WorkManager Auto-prompts) will:
+- Inject MarkAttendanceUseCase with markedSource = AUTO_PROMPT.
+- 5-min-after-class window via ClassSlotDao.observeByDay.
+
+Module 14 (Notifications) will:
+- React to AT_RISK / DETAINED transitions from CalculateSubjectAttendanceUseCase
+  / CalculatePillarAttendanceUseCase results.
+
+Module 15 (Home + Subject Detail) will:
+- Render AttendanceSummary's pillars on Home.
+- Render "X hrs short" counter from PostingProgress.totalHoursShort.
+
+Module 16 (Export) will:
+- Use AttendanceRecordRepository.observeBySubjectInRange to flatten records to
+  PDF / CSV. AttendanceSummary used for headline % at top of export.
+
+
+================================================================================
+SONNET CODING PROMPT
+================================================================================
+
+You are implementing **Module 8 — Attendance Core** for **StudyTrack India**.
+Modules 1-7 are already in place; do not recreate their files.
+
+**Module goal (one sentence):** add the `attendance_records` table + a calculator
+engine that returns per-subject and per-pillar attendance summaries honouring the
+four non-negotiable math rules (#3 float division, #4 DETAINED via maxAchievable,
+#5 pillars independent, #7 holidays excluded from held).
+
+**Tech additions:** none.
+
+**Files to create (30):** see the "Files to create" list above. Exactly these,
+no others.
+
+**Files to MODIFY (full replacements as specified):**
+- app/src/main/java/com/studytrack/india/data/local/AppDatabase.kt (VERSION=6)
+- app/src/main/java/com/studytrack/india/data/local/migration/Migrations.kt
+  (paste Module 7's MIGRATION_1_2..MIGRATION_4_5 verbatim, then append MIGRATION_5_6)
+- app/src/main/java/com/studytrack/india/data/local/CommonTypeConverters.kt
+  (add AttendanceStatus + MarkedSource converters — full file shown above)
+- app/src/main/java/com/studytrack/india/di/DatabaseModule.kt
+  (add provideAttendanceRecordDao to the Module 7 file)
+- app/src/main/java/com/studytrack/india/di/RepositoryModule.kt
+  (add bindAttendanceRecordRepository to the Module 7 file)
+- app/src/main/java/com/studytrack/india/presentation/navigation/Destinations.kt
+  (add AttendanceSummary, AttendanceDetail, AttendanceRecordEdit)
+- app/src/main/java/com/studytrack/india/presentation/navigation/AppNavHost.kt
+  (add attendance routes + SubjectList onOpenAttendance + Home onOpenAttendance)
+- app/src/main/java/com/studytrack/india/presentation/subject/SubjectListScreen.kt
+  (overflow menu adds "View attendance" between postings and delete; new
+   onOpenAttendance parameter; cascade warning text adds "attendance records")
+- app/src/main/java/com/studytrack/india/presentation/home/HomeStubScreen.kt
+  (add "Attendance" ListItem; new onOpenAttendance parameter)
+
+**Paste verbatim:** every Kotlin file shown above — three enums, entity, DAO,
+repository impl + interface, four domain models, MIGRATION_5_6, AppDatabase
+replacement, CommonTypeConverters replacement, all 9 use cases + 1 SaveResult
+sealed interface, all 3 UI-state files. The three ViewModels are described at
+field-and-method level — implement them following the established Module 6/7
+patterns (Hilt @HiltViewModel, SavedStateHandle for nav args, MutableStateFlow
+internal + StateFlow public, MutableSharedFlow internal + SharedFlow public for
+events, viewModelScope.launch for suspending operations, .stateIn(viewModelScope,
+SharingStarted.WhileSubscribed(5_000), initial) for derived flows).
+
+**Compose screens** (3): high-level structure above. Follow the Module 3/5/6/7
+Scaffold + TopAppBar + back nav + FAB + LazyColumn pattern. Use DatePickerField
+(Module 3) in AttendanceRecordEditScreen for the date picker. Status badges/
+chips: errorContainer/onErrorContainer for DETAINED, tertiaryContainer/
+onTertiaryContainer for AT_RISK, secondaryContainer/onSecondaryContainer for OK.
+For PostingProgress display, use Material3 LinearProgressIndicator with
+hoursDone.toFloat() / minHours.toFloat() (cap at 1f).
+
+**Numbered business requirements:**
+1. AppDatabase.VERSION = 6. MIGRATIONS array order = [MIGRATION_1_2,
+   MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6].
+2. AttendanceRecord FKs: subjects.id CASCADE, class_slots.id SET NULL,
+   clinical_postings.id SET NULL.
+3. Exclusivity: slotId XOR postingId XOR neither. Both-set →
+   AttendanceSaveResult.ExclusivityViolation.
+4. Hours rules per #4 in BUSINESS LOGIC RULES.
+5. Date-out-of-period validation in MarkAttendanceUseCase (UpdateAttendanceUseCase
+   does NOT re-validate date — date is locked).
+6. Duplicate detection via findExisting before insert.
+7. CalculateSubjectAttendanceUseCase:
+     a) All percent divisions use `.toFloat() / .toFloat() * 100f` (rule #3).
+     b) DETAINED iff totalScheduled > 0 && maxAchievablePercent < threshold
+        (rule #4). NEVER gate DETAINED on currentPercent.
+     c) Holiday filtering uses HolidayRepository.observeInRange + a date-set
+        check against each slot's dayOfWeek (rule #7).
+     d) cappedAsOf clamps to [periodStart, periodEnd].
+     e) Ad-hoc records (slotId==null && postingId==null) add to BOTH totalHeld
+        AND totalAttended (if status.countsAsAttended).
+8. CalculatePillarAttendanceUseCase:
+     a) Pillar mapping: THEORY+TUTORIAL → THEORY; PRACTICAL → PRACTICAL;
+        CLINICAL_POSTING+WARD_ROUND → CLINICAL.
+     b) Aggregates held/attended/scheduled per pillar — NEVER averages
+        per-subject percentages (rule #5).
+     c) Returns all three pillars even when empty (UI renders "—").
+9. CalculatePostingProgressUseCase:
+     - hoursDone = sum of hoursAttended in records linked to the posting.
+     - hoursShort = max(0, minHours - hoursDone).
+10. Threshold from AppSettings.attendanceThreshold; changes propagate via the
+    Flow.
+11. SubjectListScreen overflow menu order: Manage slots → Manage postings
+    (medical only) → View attendance → Delete.
+12. HomeStubScreen adds "Attendance" ListItem under "Subjects" with
+    Icons.Outlined.BarChart.
+
+**Numbered edge cases (exact handling):**
+1. Zero-slots zero-records subject → all zeros + status=OK + UI shows "—".
+2. asOfDate before periodStart → clamped to periodStart (use case).
+3. asOfDate after periodEnd → clamped to periodEnd.
+4. Holiday on slot dayOfWeek inside period → subtracted from held.
+5. Ad-hoc PRESENT → totalHeld++, totalAttended++.
+6. Status PRESENT → ABSENT update → totalAttended-- on next recomputation.
+7. Slot deleted with records → records.slotId becomes NULL, record preserved.
+8. Posting deleted with records → records.postingId becomes NULL, hours preserved.
+9. Subject deleted → CASCADE wipes records.
+10. Profile flip MEDICAL → ENGINEERING → records preserved.
+11. Date out of period → DateOutOfPeriod result.
+12. Duplicate (subject,date,slot) → DuplicateRecord result.
+13. Posting record without hours → HoursRequired.
+14. Non-posting record with hours → HoursForbidden.
+15. Hours > 24 or < 0 → InvalidHours.
+16. Cross-midnight slot impossible (Module 7 rule).
+17. Threshold lowered in Settings → AT_RISK subjects may become OK on next emit.
+18. 200+ records → LazyColumn handles. O(n) per recomputation.
+19. CLINICAL pillar with zero clinical subjects → UI "—" placeholder.
+
+Write complete, compiling Kotlin. No TODOs. No placeholders. Do not create
+unlisted files. Do not deviate from the interfaces above. All dates/times:
+ZoneId.of('Asia/Kolkata') via IndianClock; the single exception is DatePickerUtil
+(used by DatePickerField in AttendanceRecordEditScreen) which uses ZoneOffset.UTC.
+Medical-only branches gated by `period.profileType == StudentProfile.MEDICAL`
+(via subject → period chain). Percent math is Float, never Int. DETAINED gates
+on maxAchievable, never current. Theory/practical/clinical aggregate independently
+per pillar.
+
+================================================================================
+END OF MODULE 8
+================================================================================

@@ -1,0 +1,509 @@
+================================================================================
+MODULE 6: Subject Management
+================================================================================
+
+WHAT THIS BUILDS
+----------------
+SubjectEntity table with FK to academic_periods.id (ON DELETE CASCADE). Single table
+accommodates both profiles: engineering subjects get subjectType (LECTURE/PRACTICAL/
+BOTH) + credits; medical subjects get classType (THEORY/PRACTICAL/CLINICAL_POSTING/
+WARD_ROUND/TUTORIAL) + optional department/minPostingHours (clinical) + optional IA
+dates. Both get subjectColor (ARGB Int), teacherName (optional), code (unique per
+period). Full CRUD via SubjectListScreen (cards with color stripe, name+code, type
+badge, credits) and SubjectEditScreen (profile-aware form with 12-swatch color picker
+and conditional medical fields). HomeStubScreen replaced with a HomeStubViewModel-
+backed version that shows live subject count for the active period and links to
+SubjectList. Database v4 with MIGRATION_3_4.
+
+DEPENDS ON: Module 1, 2, 3, 5 (Module 4 optional)
+
+GRADLE DEPENDENCIES: no additions.
+ANDROIDMANIFEST.XML: no additions.
+
+
+FILES TO CREATE (21)
+--------------------
+app/src/main/java/com/studytrack/india/core/model/SubjectType.kt
+app/src/main/java/com/studytrack/india/core/model/MedicalClassType.kt
+app/src/main/java/com/studytrack/india/data/local/entity/SubjectEntity.kt
+app/src/main/java/com/studytrack/india/data/local/dao/SubjectDao.kt
+app/src/main/java/com/studytrack/india/data/repository/SubjectRepositoryImpl.kt
+app/src/main/java/com/studytrack/india/domain/repository/SubjectRepository.kt
+app/src/main/java/com/studytrack/india/domain/model/Subject.kt
+app/src/main/java/com/studytrack/india/domain/usecase/subject/SubjectSaveResult.kt
+app/src/main/java/com/studytrack/india/domain/usecase/subject/GetAllSubjectsForActivePeriodUseCase.kt
+app/src/main/java/com/studytrack/india/domain/usecase/subject/GetSubjectByIdUseCase.kt
+app/src/main/java/com/studytrack/india/domain/usecase/subject/CreateSubjectUseCase.kt
+app/src/main/java/com/studytrack/india/domain/usecase/subject/UpdateSubjectUseCase.kt
+app/src/main/java/com/studytrack/india/domain/usecase/subject/DeleteSubjectUseCase.kt
+app/src/main/java/com/studytrack/india/presentation/subject/SubjectListUiState.kt
+app/src/main/java/com/studytrack/india/presentation/subject/SubjectListViewModel.kt
+app/src/main/java/com/studytrack/india/presentation/subject/SubjectListScreen.kt
+app/src/main/java/com/studytrack/india/presentation/subject/SubjectEditUiState.kt
+app/src/main/java/com/studytrack/india/presentation/subject/SubjectEditViewModel.kt
+app/src/main/java/com/studytrack/india/presentation/subject/SubjectEditScreen.kt
+app/src/main/java/com/studytrack/india/presentation/home/HomeStubUiState.kt
+app/src/main/java/com/studytrack/india/presentation/home/HomeStubViewModel.kt
+
+
+FILES TO MODIFY
+---------------
+app/src/main/java/com/studytrack/india/data/local/AppDatabase.kt              (full replacement — VERSION=4)
+app/src/main/java/com/studytrack/india/data/local/migration/Migrations.kt     (full replacement — add MIGRATION_3_4)
+app/src/main/java/com/studytrack/india/data/local/CommonTypeConverters.kt     (full replacement — add SubjectType + MedicalClassType converters)
+app/src/main/java/com/studytrack/india/di/DatabaseModule.kt                   (full replacement — provide SubjectDao)
+app/src/main/java/com/studytrack/india/di/RepositoryModule.kt                 (full replacement — bind SubjectRepository)
+app/src/main/java/com/studytrack/india/presentation/navigation/AppNavHost.kt  (full replacement — register subject_list + subject_edit)
+app/src/main/java/com/studytrack/india/presentation/home/HomeStubScreen.kt    (full replacement — use HomeStubViewModel)
+
+
+================================================================================
+CORE ENUMS
+================================================================================
+
+// app/src/main/java/com/studytrack/india/core/model/SubjectType.kt
+package com.studytrack.india.core.model
+
+enum class SubjectType(val displayName: String) {
+    LECTURE("Lecture"),
+    PRACTICAL("Practical"),
+    BOTH("Lecture + Practical")
+}
+
+
+// app/src/main/java/com/studytrack/india/core/model/MedicalClassType.kt
+package com.studytrack.india.core.model
+
+enum class MedicalClassType(val displayName: String) {
+    THEORY("Theory"),
+    PRACTICAL("Practical / Dissection"),
+    CLINICAL_POSTING("Clinical Posting"),
+    WARD_ROUND("Ward Round"),
+    TUTORIAL("Tutorial")
+}
+
+
+================================================================================
+ENTITY + DAO + MIGRATION
+================================================================================
+
+// app/src/main/java/com/studytrack/india/data/local/entity/SubjectEntity.kt
+package com.studytrack.india.data.local.entity
+
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import com.studytrack.india.core.model.MedicalClassType
+import com.studytrack.india.core.model.SubjectType
+import java.time.LocalDate
+
+@Entity(
+    tableName = "subjects",
+    foreignKeys = [
+        ForeignKey(
+            entity = AcademicPeriodEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["academicPeriodId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [
+        Index(value = ["academicPeriodId"]),
+        Index(value = ["academicPeriodId", "code"], unique = true)
+    ]
+)
+data class SubjectEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val academicPeriodId: Long,
+    val name: String,
+    val code: String,
+    val subjectType: SubjectType?,
+    val classType: MedicalClassType?,
+    val credits: Int,
+    val subjectColor: Int,
+    val teacherName: String?,
+    val department: String?,
+    val minPostingHours: Int?,
+    val internalAssessmentDate1: LocalDate?,
+    val internalAssessmentDate2: LocalDate?,
+    val createdAt: Long
+)
+
+
+// app/src/main/java/com/studytrack/india/data/local/dao/SubjectDao.kt
+package com.studytrack.india.data.local.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Update
+import com.studytrack.india.data.local.entity.SubjectEntity
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface SubjectDao {
+
+    @Query("SELECT * FROM subjects WHERE academicPeriodId = :periodId ORDER BY name ASC")
+    fun observeByPeriod(periodId: Long): Flow<List<SubjectEntity>>
+
+    @Query("SELECT * FROM subjects WHERE id = :id LIMIT 1")
+    fun observeById(id: Long): Flow<SubjectEntity?>
+
+    @Query("SELECT * FROM subjects WHERE id = :id LIMIT 1")
+    suspend fun getById(id: Long): SubjectEntity?
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(entity: SubjectEntity): Long
+
+    @Update
+    suspend fun update(entity: SubjectEntity)
+
+    @Query("DELETE FROM subjects WHERE id = :id")
+    suspend fun deleteById(id: Long): Int
+
+    @Query("DELETE FROM subjects WHERE academicPeriodId = :periodId")
+    suspend fun deleteByPeriod(periodId: Long): Int
+
+    @Query("SELECT COUNT(*) FROM subjects WHERE academicPeriodId = :periodId")
+    fun observeCountByPeriod(periodId: Long): Flow<Int>
+
+    @Query("DELETE FROM subjects")
+    suspend fun deleteAll()
+}
+
+
+// app/src/main/java/com/studytrack/india/data/local/migration/Migrations.kt   (REPLACES Module 5 version)
+package com.studytrack.india.data.local.migration
+
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+
+val MIGRATION_1_2: Migration = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `academic_periods` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `name` TEXT NOT NULL,
+                `startDate` TEXT NOT NULL,
+                `endDate` TEXT NOT NULL,
+                `profileType` TEXT NOT NULL,
+                `mbbsPhase` TEXT,
+                `createdAt` INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
+    }
+}
+
+val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `holidays` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `date` INTEGER NOT NULL,
+                `name` TEXT NOT NULL,
+                `isCustom` INTEGER NOT NULL,
+                `state` TEXT
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_holidays_date` ON `holidays` (`date`)")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_holidays_date_name` ON `holidays` (`date`, `name`)")
+    }
+}
+
+val MIGRATION_3_4: Migration = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `subjects` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `academicPeriodId` INTEGER NOT NULL,
+                `name` TEXT NOT NULL,
+                `code` TEXT NOT NULL,
+                `subjectType` TEXT,
+                `classType` TEXT,
+                `credits` INTEGER NOT NULL,
+                `subjectColor` INTEGER NOT NULL,
+                `teacherName` TEXT,
+                `department` TEXT,
+                `minPostingHours` INTEGER,
+                `internalAssessmentDate1` TEXT,
+                `internalAssessmentDate2` TEXT,
+                `createdAt` INTEGER NOT NULL,
+                FOREIGN KEY(`academicPeriodId`) REFERENCES `academic_periods`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_subjects_academicPeriodId` ON `subjects` (`academicPeriodId`)")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_subjects_academicPeriodId_code` ON `subjects` (`academicPeriodId`, `code`)")
+    }
+}
+
+
+================================================================================
+REPLACEMENT: CommonTypeConverters, AppDatabase, DatabaseModule, RepositoryModule
+================================================================================
+
+(Full Kotlin replacements as shown in the chat plan above — character-for-character.
+Each adds SubjectType + MedicalClassType converters, SubjectEntity entity declaration,
+subjectDao() abstract method, MIGRATION_3_4 to MIGRATIONS, SubjectDao provider, and
+SubjectRepository @Binds entry.)
+
+
+================================================================================
+DOMAIN MODEL + REPOSITORY (full code as in chat plan)
+================================================================================
+
+Subject.kt — data class with companion constants (MAX_NAME_LENGTH=80, MAX_CODE_LENGTH=20,
+MAX_TEACHER_LENGTH=80, MAX_DEPARTMENT_LENGTH=50, MIN_CREDITS=1, MAX_CREDITS=10,
+MIN_POSTING_HOURS=0, MAX_POSTING_HOURS=500, DEFAULT_COLOR_PALETTE = 12 colors,
+DEFAULT_COLOR = blue).
+
+SubjectRepository.kt — interface with observeByPeriod, observeById, getById, create,
+update, deleteById, deleteByPeriod, observeCountByPeriod, deleteAll.
+
+SubjectRepositoryImpl.kt — @Singleton implementation using SubjectDao. Maps
+SubjectEntity ↔ Subject via private extension functions. create uses forceNewId=true
+to pin id=0L, update uses forceNewId=false.
+
+
+================================================================================
+USE CASES (5)
+================================================================================
+
+SubjectSaveResult.kt — sealed interface: Success(id), BlankName, BlankCode,
+InvalidCredits, PeriodNotFound, NoSettings, ProfileMismatch, MissingSubjectType,
+UnexpectedSubjectType, MissingClassType, UnexpectedClassType, InvalidPostingHours,
+DuplicateCode, NotFound, Error(message).
+
+GetAllSubjectsForActivePeriodUseCase.kt — combines GetActivePeriodUseCase +
+SubjectRepository.observeByPeriod via flatMapLatest. Empty list when no active period.
+
+GetSubjectByIdUseCase.kt — invoke(id): Flow<Subject?>; once(id): Subject? for one-shot.
+
+CreateSubjectUseCase.kt — validates trim/blank name+code, credits [1-10], period
+exists, period.profileType == settings.studentProfile, engineering ⇔ subjectType
+non-null && classType null, medical ⇔ classType non-null && subjectType null,
+minPostingHours [0-500] if non-null. Catches SQLiteConstraintException →
+DuplicateCode. createdAt via IndianClock.
+
+UpdateSubjectUseCase.kt — locks academicPeriodId and (subjectType vs classType)
+discriminator to existing row. Same validation otherwise. Catches
+SQLiteConstraintException → DuplicateCode.
+
+DeleteSubjectUseCase.kt — deleteById; Result.Success / NotFound.
+
+
+================================================================================
+VIEWMODELS + UISTATES (full code as in chat plan)
+================================================================================
+
+SubjectListUiState.kt — { isLoading, activePeriod, subjects, errorMessage,
+hasActivePeriod }.
+
+SubjectListViewModel.kt — combines GetActivePeriodUseCase + GetAllSubjectsForActive
+PeriodUseCase. onDelete with snackbar errors via _errorMessage.
+
+SubjectEditUiState.kt — full form state: name, code, subjectType, classType, credits,
+subjectColor (default = Subject.DEFAULT_COLOR), teacherName, department,
+minPostingHoursText (string), internalAssessmentDate1, internalAssessmentDate2,
+errors per field, profileType driver, isMedical / isClinicalPosting derived
+properties. canSave: requires academicPeriodId>0, name+code non-blank, profile-
+appropriate type set.
+
+SubjectEditEvent — Saved, NotFound, NoActivePeriod.
+
+SubjectEditViewModel.kt — reads SavedStateHandle[ARG_SUBJECT_ID]; for new subjects
+loads active period via getActivePeriod().first(); for edit loads existing via
+getSubjectById.once(). Form callbacks via _uiState.update {}. onMinPostingHoursChange
+filters to digits, max 4 chars. onSave parses minPostingHoursText.toIntOrNull(),
+dispatches createSubject or updateSubject, maps SubjectSaveResult to UI state or
+event. Companion: ARG_SUBJECT_ID="subjectId", NEW_SUBJECT_SENTINEL=-1L.
+
+HomeStubUiState.kt — { isLoading, settings, activePeriod, subjectCount }.
+
+HomeStubViewModel.kt — combines GetAppSettingsUseCase + GetActivePeriodUseCase +
+GetAllSubjectsForActivePeriodUseCase. subjectCount = subjects.size.
+
+
+================================================================================
+COMPOSE SCREENS (full code as in chat plan)
+================================================================================
+
+SubjectListScreen.kt — TopAppBar showing active period name. FAB to add (only if
+hasActivePeriod). Empty states for: loading, no active period, no subjects. Card
+with color stripe (Box width 6dp height IntrinsicSize.Min background Color(int)),
+name (titleMedium), code + type badge + credits row, optional teacherName, overflow
+menu with Delete. AlertDialog confirms delete with cascade warning.
+
+SubjectEditScreen.kt — vertically scrollable form. Name field, Code field, Color
+picker grid (LazyVerticalGrid 6 columns × 2 rows of 40dp circles), Credits slider
+1-10, Teacher field (optional). If engineering: SubjectType radio group
+(LECTURE / PRACTICAL / BOTH). If medical: MedicalClassType radio group; if classType
+== CLINICAL_POSTING then Department field + min posting hours field; DatePickerField
+for IA date 1 + IA date 2. Save button in TopAppBar actions.
+
+HomeStubScreen.kt — uses HomeStubViewModel. Shows greeting, profile label, active
+period card (or "No active period" card), then a Subjects ListItem (clickable) with
+icon, count subtitle, and chevron. Settings icon in TopAppBar actions.
+
+
+================================================================================
+NAVIGATION REPLACEMENT
+================================================================================
+
+AppNavHost.kt registers subject_list and subject_edit composables. HomeStubScreen
+gains an `onOpenSubjects: () -> Unit` parameter that calls
+`navController.navigate(Destinations.SubjectList.route)`. SubjectList's onAddSubject
+navigates to SubjectEdit with null arg; onEditSubject(id) navigates with the id.
+SubjectEditViewModel arg uses NavType.LongType with defaultValue=-1L.
+
+
+================================================================================
+BUSINESS LOGIC RULES
+================================================================================
+- SubjectEntity.academicPeriodId is FK to academic_periods.id with ON DELETE CASCADE.
+  Deleting a period auto-deletes its subjects.
+- Unique compound index (academicPeriodId, code). Same code in different periods OK.
+- Engineering subject ⇔ subjectType != null && classType == null.
+  Medical subject ⇔ classType != null && subjectType == null.
+- UpdateSubjectUseCase LOCKS academicPeriodId and the discriminator to the existing
+  row. Caller-supplied period or flipped discriminator is ignored.
+- credits validated [1, 10]. minPostingHours validated [0, 500] if non-null.
+- period.profileType must equal settings.studentProfile at creation. Mismatch →
+  ProfileMismatch.
+- SQLiteConstraintException on insert/update (duplicate code) → DuplicateCode.
+- subjectColor is ARGB packed Int. UI converts via Color(int).
+- AppDatabase.VERSION = 4. MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3,
+  MIGRATION_3_4).
+
+
+================================================================================
+EDGE CASES
+================================================================================
+1. Profile MEDICAL → ENGINEERING in Settings, then SubjectList → "No active period"
+   (medical period filtered out by GetActivePeriodUseCase). Subjects preserved in DB.
+2. User deletes active period → CASCADE deletes all subjects → subjectCount → 0,
+   activePeriod → null. Module 3's DeletePeriodUseCase already resets active id.
+3. Duplicate code in same period → SQLiteConstraintException → DuplicateCode →
+   codeError shown on the field.
+4. Subject deleted while edit screen open → init reads null → NotFound event →
+   snackbar + pop.
+5. Color not in palette via deep link → accepted; picker UI shows no selected ring.
+6. Non-digit in minPostingHours → filter to digits only via .filter { it.isDigit() }.
+7. Subject left over from prior profile → still in DB; future modules handle
+   gracefully.
+8. IA1 > IA2 → not validated in Module 6. Module 14 (notifications) warns.
+9. Migration 3→4 mismatch → crash. Fix by copying createSql from
+   app/schemas/.../4.json verbatim.
+10. 200+ subjects in one period → LazyColumn handles without pagination.
+
+
+================================================================================
+INTEGRATION CONTRACT
+================================================================================
+Exposes:
+- Subject (domain model + companion constants + DEFAULT_COLOR_PALETTE)
+- SubjectRepository (@Singleton, bound in RepositoryModule)
+- *** GetAllSubjectsForActivePeriodUseCase — Module 7 (Slots), Module 8 (Attendance),
+  Module 12 (Logbook), Module 13 (StudySession), Module 15 (Home) all consume this.
+- GetSubjectByIdUseCase, CreateSubjectUseCase, UpdateSubjectUseCase, DeleteSubjectUseCase.
+- SubjectType + MedicalClassType enums.
+- MIGRATION_3_4 in AppDatabase.MIGRATIONS.
+- Destinations.SubjectList.route, Destinations.SubjectEdit.route.
+- FK pattern: any later entity referencing subjects.id should use ON DELETE CASCADE.
+
+Consumes:
+- IndianClock (createdAt)
+- GetActivePeriodUseCase (Module 3)
+- AppSettingsRepository (Module 2)
+- AcademicPeriodRepository (Module 3)
+- DatePickerField (Module 3 reusable composable)
+
+
+================================================================================
+SONNET CODING PROMPT
+================================================================================
+
+You are implementing **Module 6 - Subject Management** for **StudyTrack India**.
+Modules 1-5 are already in place; do not recreate their files.
+
+**Module goal (one sentence):** add a `subjects` table with FK to `academic_periods`
+(CASCADE), engineering+medical fields in one row discriminated by subjectType vs
+classType, full CRUD via SubjectListScreen + SubjectEditScreen (with 12-swatch color
+picker), and a HomeStubScreen "Subjects" entry showing live count for the active
+period.
+
+**Tech additions:** none.
+
+**Files to create (21):** see the "Files to create" list above.
+
+**Files to MODIFY (replace verbatim or as specified):**
+- app/src/main/java/com/studytrack/india/data/local/AppDatabase.kt (VERSION=4)
+- app/src/main/java/com/studytrack/india/data/local/migration/Migrations.kt (+ MIGRATION_3_4)
+- app/src/main/java/com/studytrack/india/data/local/CommonTypeConverters.kt (+ SubjectType, MedicalClassType converters)
+- app/src/main/java/com/studytrack/india/di/DatabaseModule.kt (+ provideSubjectDao)
+- app/src/main/java/com/studytrack/india/di/RepositoryModule.kt (+ bind SubjectRepository)
+- app/src/main/java/com/studytrack/india/presentation/navigation/AppNavHost.kt (+ subject_list, subject_edit)
+- app/src/main/java/com/studytrack/india/presentation/home/HomeStubScreen.kt (use HomeStubViewModel; Subjects ListItem with count + onOpenSubjects callback)
+
+**Paste verbatim:** every Kotlin file shown in the chat plan above. Character-for-
+character. Imports, package statements, KDoc, modifiers — exact.
+
+**Numbered business requirements:**
+1. AppDatabase.VERSION = 4. MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3,
+   MIGRATION_3_4). No destructive fallback.
+2. SubjectEntity FK to academic_periods.id with ON DELETE CASCADE. Index on
+   (academicPeriodId). Unique index on (academicPeriodId, code).
+3. Engineering subject MUST have subjectType non-null, classType null. Medical
+   subject MUST have classType non-null, subjectType null. Enforced by
+   CreateSubjectUseCase.
+4. UpdateSubjectUseCase locks academicPeriodId and the (subjectType vs classType)
+   discriminator to the existing row.
+5. credits validated [1, 10]. minPostingHours validated [0, 500] if non-null.
+6. period.profileType must equal settings.studentProfile at creation. Mismatch →
+   ProfileMismatch.
+7. SQLiteConstraintException on insert (duplicate code) → DuplicateCode. UI shows
+   error on code field.
+8. GetAllSubjectsForActivePeriodUseCase combines GetActivePeriodUseCase +
+   observeByPeriod via flatMapLatest. Returns empty list when no active period.
+9. HomeStubScreen replaces its existing SettingsViewModel dependency with a new
+   HomeStubViewModel.
+10. Color picker uses Subject.DEFAULT_COLOR_PALETTE (12 swatches). DEFAULT_COLOR =
+    blue (palette index 5).
+11. minPostingHours input field filters to digits only (max 4 chars). Parsed via
+    toIntOrNull on save.
+12. SubjectEditViewModel reads SavedStateHandle[ARG_SUBJECT_ID]. NEW_SUBJECT_SENTINEL
+    = -1L.
+13. For new subjects: load active period via GetActivePeriodUseCase.first(). If null
+    → NoActivePeriod event → pop with snackbar.
+14. For edit subjects: load via getSubjectById.once(). If null → NotFound event →
+    pop with snackbar.
+
+**Numbered edge cases:**
+1. Profile toggle MEDICAL → ENGINEERING → SubjectList shows "No active period".
+2. Delete active period → CASCADE deletes all subjects → subjectCount → 0.
+3. Duplicate code → DuplicateCode → codeError on field.
+4. Subject deleted while edit open → NotFound event → pop with snackbar.
+5. Color not in palette → accepted; picker UI shows no selected ring.
+6. Non-digit in minPostingHours → filtered to digits only.
+7. Subject left over from prior profile → preserved; future modules handle gracefully.
+8. IA1 > IA2 → not validated in Module 6.
+9. Migration 3→4 mismatch → crash; copy createSql from schema JSON.
+10. 200+ subjects → LazyColumn handles without pagination.
+
+Write complete, compiling Kotlin. No TODOs. No placeholders. Do not create unlisted
+files. Do not deviate from the interfaces above. All dates/times: ZoneId.of('Asia/
+Kolkata') via IndianClock. Never ZoneId.systemDefault(). Medical-only branches must
+be gated by `if (settings.studentProfile == StudentProfile.MEDICAL)` — concretely,
+`state.isMedical` from SubjectEditUiState, or `period.profileType == StudentProfile.
+MEDICAL`.
+
+================================================================================
+END OF MODULE 6
+================================================================================

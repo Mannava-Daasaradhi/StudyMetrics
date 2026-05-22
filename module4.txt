@@ -1,0 +1,907 @@
+================================================================================
+MODULE 4: Debug & Diagnostic Infrastructure
+================================================================================
+
+WHAT THIS BUILDS
+----------------
+A complete debug toolkit so subsequent modules are tractable when they misbehave.
+- Timber logging (debug: Logcat + in-memory ring buffer; release: ERROR-level events
+  routed to file-based crash log)
+- StrictMode in debug builds (main-thread disk/network + VM leaks)
+- LeakCanary in debug builds (auto-installs)
+- CrashReporter writing rotating per-day files at filesDir/crash_logs/YYYY-MM-DD.log
+- DevMenuScreen reachable from Settings -> Developer options ONLY in debug builds
+- Dev menu shows: build/DB version info, AppSettings dump, period count, seed/clear
+  actions, in-memory log viewer (500 lines), crash log listing, "Force crash" test.
+
+After this module every later module can call `Timber.d(...)` etc and inject
+CrashReporter for structured error reporting.
+
+DEPENDS ON: Module 1, Module 2, Module 3
+
+GRADLE ADDITIONS (app/build.gradle.kts):
+    implementation("com.jakewharton.timber:timber:5.0.1")
+    debugImplementation("com.squareup.leakcanary:leakcanary-android:2.13")
+
+ANDROIDMANIFEST.XML: no additions.
+
+
+FILES TO CREATE
+---------------
+app/src/main/java/com/studytrack/india/core/debug/CrashReporter.kt
+app/src/main/java/com/studytrack/india/core/debug/LogRingBuffer.kt
+app/src/main/java/com/studytrack/india/core/debug/RingBufferTree.kt
+app/src/main/java/com/studytrack/india/core/debug/ProductionLoggingTree.kt
+app/src/main/java/com/studytrack/india/core/debug/StrictModeInitializer.kt
+app/src/main/java/com/studytrack/india/core/debug/DebugSeeder.kt
+app/src/main/java/com/studytrack/india/presentation/debug/DevMenuUiState.kt
+app/src/main/java/com/studytrack/india/presentation/debug/DevMenuViewModel.kt
+app/src/main/java/com/studytrack/india/presentation/debug/DevMenuScreen.kt
+
+
+FILES TO MODIFY
+---------------
+app/build.gradle.kts                                                            (add Timber + LeakCanary)
+app/src/main/java/com/studytrack/india/StudyTrackApp.kt                         (inject CrashReporter, init Timber/StrictMode/handler)
+app/src/main/java/com/studytrack/india/presentation/navigation/Destinations.kt  (add DevMenu route)
+app/src/main/java/com/studytrack/india/presentation/navigation/AppNavHost.kt    (register dev_menu, pass callback)
+app/src/main/java/com/studytrack/india/presentation/settings/SettingsScreen.kt  (BuildConfig.DEBUG-gated Developer row)
+app/src/main/java/com/studytrack/india/data/local/dao/AcademicPeriodDao.kt      (add deleteAll())
+app/src/main/java/com/studytrack/india/domain/repository/AcademicPeriodRepository.kt (add deleteAll())
+app/src/main/java/com/studytrack/india/data/repository/AcademicPeriodRepositoryImpl.kt (impl deleteAll())
+
+
+DEBUG INFRASTRUCTURE
+====================
+
+// app/src/main/java/com/studytrack/india/core/debug/CrashReporter.kt
+package com.studytrack.india.core.debug
+
+import android.content.Context
+import com.studytrack.india.core.util.IndianClock
+import com.studytrack.india.core.util.IstFormatters
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
+import java.io.PrintWriter
+import java.io.StringWriter
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class CrashReporter @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val clock: IndianClock
+) {
+    private val crashDir: File by lazy {
+        File(context.filesDir, DIR_NAME).apply { mkdirs() }
+    }
+
+    fun recordCrash(throwable: Throwable, contextMsg: String? = null) {
+        safe {
+            val today = clock.today()
+            val file = File(crashDir, "${today.format(IstFormatters.DATE_ISO)}.log")
+            file.appendText(buildEntry("CRASH", throwable, contextMsg))
+            rotateOldLogs()
+        }
+    }
+
+    fun recordError(tag: String?, message: String, throwable: Throwable?) {
+        safe {
+            val today = clock.today()
+            val file = File(crashDir, "${today.format(IstFormatters.DATE_ISO)}.log")
+            file.appendText(buildEntry("ERROR", throwable, "[$tag] $message"))
+            rotateOldLogs()
+        }
+    }
+
+    fun installUncaughtHandler() {
+        val original = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            recordCrash(e, "Uncaught in thread ${t.name}")
+            original?.uncaughtException(t, e)
+        }
+    }
+
+    fun listLogFiles(): List<File> =
+        crashDir.listFiles()?.sortedByDescending { it.lastModified() } ?: emptyList()
+
+    fun readLogFile(name: String): String? = safe { File(crashDir, name).takeIf { it.exists() }?.readText() }
+
+    fun clearAllLogs() {
+        safe { crashDir.listFiles()?.forEach { it.delete() } }
+    }
+
+    private fun buildEntry(level: String, t: Throwable?, ctx: String?): String {
+        val sw = StringWriter()
+        t?.printStackTrace(PrintWriter(sw))
+        val timestamp = clock.currentDateTime().format(IstFormatters.DATETIME_DISPLAY)
+        return buildString {
+            appendLine("============================")
+            appendLine("$timestamp [$level]")
+            if (ctx != null) appendLine("Context: $ctx")
+            appendLine("----------------------------")
+            if (t != null) appendLine(sw.toString())
+            appendLine()
+        }
+    }
+
+    private fun rotateOldLogs() {
+        val cutoffMillis = clock.toEpochMillis(clock.today().minusDays(RETENTION_DAYS.toLong()))
+        crashDir.listFiles()?.filter { it.lastModified() < cutoffMillis }?.forEach { it.delete() }
+    }
+
+    private inline fun <T> safe(block: () -> T): T? = try { block() } catch (_: Throwable) { null }
+
+    companion object {
+        const val DIR_NAME: String = "crash_logs"
+        const val RETENTION_DAYS: Int = 7
+    }
+}
+
+
+// app/src/main/java/com/studytrack/india/core/debug/LogRingBuffer.kt
+package com.studytrack.india.core.debug
+
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class LogRingBuffer @Inject constructor() {
+    private val buffer: ArrayDeque<String> = ArrayDeque(MAX_LINES)
+    private val lock = Any()
+
+    fun add(line: String) {
+        synchronized(lock) {
+            if (buffer.size >= MAX_LINES) buffer.removeFirst()
+            buffer.addLast(line)
+        }
+    }
+
+    fun snapshot(): List<String> = synchronized(lock) { buffer.toList() }
+
+    fun clear() {
+        synchronized(lock) { buffer.clear() }
+    }
+
+    companion object {
+        const val MAX_LINES: Int = 500
+    }
+}
+
+
+// app/src/main/java/com/studytrack/india/core/debug/RingBufferTree.kt
+package com.studytrack.india.core.debug
+
+import android.util.Log
+import com.studytrack.india.core.util.IndianClock
+import com.studytrack.india.core.util.IstFormatters
+import timber.log.Timber
+
+class RingBufferTree(
+    private val ringBuffer: LogRingBuffer,
+    private val crashReporter: CrashReporter,
+    private val clock: IndianClock
+) : Timber.DebugTree() {
+
+    override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
+        super.log(priority, tag, message, t)
+
+        val ts = clock.currentDateTime().format(IstFormatters.DATETIME_DISPLAY)
+        val level = when (priority) {
+            Log.VERBOSE -> "V"; Log.DEBUG -> "D"; Log.INFO -> "I"
+            Log.WARN -> "W"; Log.ERROR -> "E"; Log.ASSERT -> "A"; else -> "?"
+        }
+        ringBuffer.add("$ts $level/${tag ?: "App"}: $message")
+
+        if (priority >= Log.ERROR) {
+            crashReporter.recordError(tag, message, t)
+        }
+    }
+}
+
+
+// app/src/main/java/com/studytrack/india/core/debug/ProductionLoggingTree.kt
+package com.studytrack.india.core.debug
+
+import android.util.Log
+import timber.log.Timber
+
+class ProductionLoggingTree(
+    private val crashReporter: CrashReporter
+) : Timber.Tree() {
+
+    override fun isLoggable(tag: String?, priority: Int): Boolean = priority >= Log.WARN
+
+    override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
+        crashReporter.recordError(tag, message, t)
+    }
+}
+
+
+// app/src/main/java/com/studytrack/india/core/debug/StrictModeInitializer.kt
+package com.studytrack.india.core.debug
+
+import android.os.Build
+import android.os.StrictMode
+
+object StrictModeInitializer {
+    fun install() {
+        StrictMode.setThreadPolicy(
+            StrictMode.ThreadPolicy.Builder()
+                .detectDiskReads()
+                .detectDiskWrites()
+                .detectNetwork()
+                .detectCustomSlowCalls()
+                .penaltyLog()
+                .build()
+        )
+        val vmBuilder = StrictMode.VmPolicy.Builder()
+            .detectLeakedSqlLiteObjects()
+            .detectLeakedClosableObjects()
+            .detectActivityLeaks()
+            .detectFileUriExposure()
+            .penaltyLog()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            vmBuilder.detectContentUriWithoutPermission()
+        }
+        StrictMode.setVmPolicy(vmBuilder.build())
+    }
+}
+
+
+// app/src/main/java/com/studytrack/india/core/debug/DebugSeeder.kt
+package com.studytrack.india.core.debug
+
+import com.studytrack.india.core.model.MbbsPhase
+import com.studytrack.india.core.model.StudentProfile
+import com.studytrack.india.core.util.IndianClock
+import com.studytrack.india.domain.model.AppSettings
+import com.studytrack.india.domain.repository.AcademicPeriodRepository
+import com.studytrack.india.domain.repository.AppSettingsRepository
+import com.studytrack.india.domain.usecase.period.CreatePeriodUseCase
+import com.studytrack.india.domain.usecase.period.PeriodSaveResult
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class DebugSeeder @Inject constructor(
+    private val periodRepo: AcademicPeriodRepository,
+    private val settingsRepo: AppSettingsRepository,
+    private val createPeriod: CreatePeriodUseCase,
+    private val clock: IndianClock,
+    private val crashReporter: CrashReporter
+) {
+
+    suspend fun seedSamplePeriod(): SeedResult = try {
+        val settings = settingsRepo.getOnce() ?: return SeedResult.NoSettings
+        val today = clock.today()
+        val (name, mbbsPhase) = if (settings.studentProfile == StudentProfile.MEDICAL) {
+            "DEBUG: Sample Phase 1" to MbbsPhase.PHASE_1
+        } else {
+            "DEBUG: Sample Semester" to null
+        }
+        when (val result = createPeriod(
+            name = name,
+            startDate = today.minusDays(60),
+            endDate = today.plusDays(120),
+            profileType = settings.studentProfile,
+            mbbsPhase = mbbsPhase
+        )) {
+            is PeriodSaveResult.Success -> SeedResult.Success(result.periodId)
+            else -> SeedResult.Error(result::class.simpleName ?: "unknown")
+        }
+    } catch (t: Throwable) {
+        crashReporter.recordCrash(t, "DebugSeeder.seedSamplePeriod")
+        SeedResult.Error(t.message ?: "Unknown error")
+    }
+
+    suspend fun clearAllPeriods(): ClearResult = try {
+        settingsRepo.updateActivePeriodId(AppSettings.NO_ACTIVE_PERIOD_ID)
+        periodRepo.deleteAll()
+        ClearResult.Success
+    } catch (t: Throwable) {
+        crashReporter.recordCrash(t, "DebugSeeder.clearAllPeriods")
+        ClearResult.Error(t.message ?: "Unknown error")
+    }
+
+    sealed interface SeedResult {
+        data class Success(val periodId: Long) : SeedResult
+        data object NoSettings : SeedResult
+        data class Error(val message: String) : SeedResult
+    }
+
+    sealed interface ClearResult {
+        data object Success : ClearResult
+        data class Error(val message: String) : ClearResult
+    }
+}
+
+
+VIEWMODEL + COMPOSE
+===================
+
+// app/src/main/java/com/studytrack/india/presentation/debug/DevMenuUiState.kt
+package com.studytrack.india.presentation.debug
+
+data class DevMenuUiState(
+    val isLoading: Boolean = true,
+    val settingsDump: String = "",
+    val periodCount: Int = 0,
+    val activePeriodId: Long = 0L,
+    val crashLogFiles: List<CrashLogFileInfo> = emptyList(),
+    val recentLogLines: List<String> = emptyList()
+)
+
+data class CrashLogFileInfo(val name: String, val sizeBytes: Long)
+
+
+// app/src/main/java/com/studytrack/india/presentation/debug/DevMenuViewModel.kt
+package com.studytrack.india.presentation.debug
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.studytrack.india.core.debug.CrashReporter
+import com.studytrack.india.core.debug.DebugSeeder
+import com.studytrack.india.core.debug.LogRingBuffer
+import com.studytrack.india.domain.usecase.period.GetAllPeriodsUseCase
+import com.studytrack.india.domain.usecase.settings.GetAppSettingsUseCase
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@HiltViewModel
+class DevMenuViewModel @Inject constructor(
+    getAppSettings: GetAppSettingsUseCase,
+    getAllPeriods: GetAllPeriodsUseCase,
+    private val debugSeeder: DebugSeeder,
+    private val crashReporter: CrashReporter,
+    private val logRingBuffer: LogRingBuffer
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(DevMenuUiState())
+    val uiState: StateFlow<DevMenuUiState> = _uiState.asStateFlow()
+
+    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    val messages: SharedFlow<String> = _messages.asSharedFlow()
+
+    init {
+        viewModelScope.launch {
+            combine(getAppSettings(), getAllPeriods()) { s, p -> s to p }.collect { (settings, periods) ->
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        settingsDump = settings?.toString() ?: "null (onboarding not complete)",
+                        periodCount = periods.size,
+                        activePeriodId = settings?.activeAcademicPeriodId ?: 0L,
+                        crashLogFiles = crashReporter.listLogFiles()
+                            .map { CrashLogFileInfo(it.name, it.length()) },
+                        recentLogLines = logRingBuffer.snapshot()
+                    )
+                }
+            }
+        }
+    }
+
+    fun onSeedSampleData() {
+        viewModelScope.launch {
+            when (val r = debugSeeder.seedSamplePeriod()) {
+                is DebugSeeder.SeedResult.Success ->
+                    _messages.tryEmit("Sample period created (id=${r.periodId})")
+                DebugSeeder.SeedResult.NoSettings ->
+                    _messages.tryEmit("Onboarding not complete - cannot seed")
+                is DebugSeeder.SeedResult.Error ->
+                    _messages.tryEmit("Seed failed: ${r.message}")
+            }
+        }
+    }
+
+    fun onClearAllPeriods() {
+        viewModelScope.launch {
+            when (val r = debugSeeder.clearAllPeriods()) {
+                DebugSeeder.ClearResult.Success ->
+                    _messages.tryEmit("All periods cleared; active reset")
+                is DebugSeeder.ClearResult.Error ->
+                    _messages.tryEmit("Clear failed: ${r.message}")
+            }
+        }
+    }
+
+    fun onClearCrashLogs() {
+        crashReporter.clearAllLogs()
+        _uiState.update { it.copy(crashLogFiles = emptyList()) }
+        viewModelScope.launch { _messages.tryEmit("Crash logs cleared") }
+    }
+
+    fun onClearLogBuffer() {
+        logRingBuffer.clear()
+        _uiState.update { it.copy(recentLogLines = emptyList()) }
+        viewModelScope.launch { _messages.tryEmit("Log buffer cleared") }
+    }
+
+    fun onRefreshLogBuffer() {
+        _uiState.update { it.copy(recentLogLines = logRingBuffer.snapshot()) }
+    }
+
+    fun onForceCrash() {
+        throw RuntimeException("Forced crash from DevMenu - testing crash reporter")
+    }
+}
+
+
+// app/src/main/java/com/studytrack/india/presentation/debug/DevMenuScreen.kt
+package com.studytrack.india.presentation.debug
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.studytrack.india.BuildConfig
+import com.studytrack.india.data.local.AppDatabase
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DevMenuScreen(
+    onBack: () -> Unit,
+    viewModel: DevMenuViewModel = hiltViewModel()
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(Unit) {
+        viewModel.messages.collect { snackbarHostState.showSnackbar(it) }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Developer options") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
+                    }
+                }
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) }
+    ) { inner ->
+        Column(modifier = Modifier.fillMaxSize().padding(inner).verticalScroll(rememberScrollState())) {
+
+            SectionHeader("Build info")
+            InfoRow("Version", "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+            InfoRow("Build type", BuildConfig.BUILD_TYPE)
+            InfoRow("DB version", AppDatabase.VERSION.toString())
+            InfoRow("Period count", state.periodCount.toString())
+            InfoRow("Active period id", state.activePeriodId.toString())
+
+            Divider()
+            SectionHeader("Database actions")
+            ActionButton("Seed sample period", onClick = viewModel::onSeedSampleData)
+            ActionButton("Clear all periods", onClick = viewModel::onClearAllPeriods)
+            ActionButton("Force crash (verify handler)", onClick = viewModel::onForceCrash,
+                tone = MaterialTheme.colorScheme.error)
+
+            Divider()
+            SectionHeader("AppSettings dump")
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                tonalElevation = 1.dp
+            ) {
+                Text(
+                    text = state.settingsDump,
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                    modifier = Modifier.padding(12.dp)
+                )
+            }
+
+            Divider()
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                SectionHeader("Crash log files")
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = viewModel::onClearCrashLogs,
+                    modifier = Modifier.padding(end = 16.dp)) { Text("Clear") }
+            }
+            if (state.crashLogFiles.isEmpty()) {
+                Text("No crash logs.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            } else {
+                state.crashLogFiles.forEach { file ->
+                    InfoRow(file.name, "${file.sizeBytes} bytes")
+                }
+            }
+
+            Divider()
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                SectionHeader("Recent log lines (in-memory)")
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = viewModel::onRefreshLogBuffer) { Text("Refresh") }
+                TextButton(onClick = viewModel::onClearLogBuffer,
+                    modifier = Modifier.padding(end = 16.dp)) { Text("Clear") }
+            }
+            if (state.recentLogLines.isEmpty()) {
+                Text("Log buffer empty.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            } else {
+                LazyColumn(modifier = Modifier.heightIn(max = 400.dp).padding(horizontal = 16.dp)) {
+                    items(state.recentLogLines) { line ->
+                        Text(
+                            text = line,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                            modifier = Modifier.padding(vertical = 1.dp)
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(32.dp))
+        }
+    }
+}
+
+@Composable
+private fun SectionHeader(title: String) {
+    Text(text = title.uppercase(),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+}
+
+@Composable
+private fun InfoRow(label: String, value: String) {
+    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Text(value, style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun ActionButton(text: String, onClick: () -> Unit,
+                         tone: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.primary) {
+    Button(
+        onClick = onClick,
+        colors = ButtonDefaults.buttonColors(containerColor = tone),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+    ) { Text(text) }
+}
+
+
+REPLACEMENT FILES
+==================
+
+// app/src/main/java/com/studytrack/india/StudyTrackApp.kt   (REPLACES Module 1 version)
+package com.studytrack.india
+
+import android.app.Application
+import com.studytrack.india.core.debug.CrashReporter
+import com.studytrack.india.core.debug.LogRingBuffer
+import com.studytrack.india.core.debug.ProductionLoggingTree
+import com.studytrack.india.core.debug.RingBufferTree
+import com.studytrack.india.core.debug.StrictModeInitializer
+import com.studytrack.india.core.util.IndianClock
+import dagger.hilt.android.HiltAndroidApp
+import timber.log.Timber
+import javax.inject.Inject
+
+@HiltAndroidApp
+class StudyTrackApp : Application() {
+
+    @Inject lateinit var crashReporter: CrashReporter
+    @Inject lateinit var logRingBuffer: LogRingBuffer
+    @Inject lateinit var indianClock: IndianClock
+
+    override fun onCreate() {
+        super.onCreate()
+        installLogging()
+        crashReporter.installUncaughtHandler()
+        if (BuildConfig.DEBUG) {
+            StrictModeInitializer.install()
+        }
+        Timber.i("StudyTrackApp.onCreate complete (debug=${BuildConfig.DEBUG})")
+    }
+
+    private fun installLogging() {
+        if (BuildConfig.DEBUG) {
+            Timber.plant(RingBufferTree(logRingBuffer, crashReporter, indianClock))
+        } else {
+            Timber.plant(ProductionLoggingTree(crashReporter))
+        }
+    }
+}
+
+
+// app/src/main/java/com/studytrack/india/presentation/navigation/Destinations.kt   (REPLACES Module 1 version)
+package com.studytrack.india.presentation.navigation
+
+sealed class Destinations(val route: String) {
+    object Placeholder         : Destinations("placeholder")
+    object ProfileSelection    : Destinations("profile_selection")
+    object Home                : Destinations("home")
+    object Settings            : Destinations("settings")
+    object DevMenu             : Destinations("dev_menu")
+    object PeriodList          : Destinations("period_list")
+    object PeriodEdit          : Destinations("period_edit?periodId={periodId}") {
+        fun build(periodId: Long?) = "period_edit?periodId=${periodId ?: -1L}"
+    }
+    object SubjectList         : Destinations("subject_list")
+    object SubjectEdit         : Destinations("subject_edit?subjectId={subjectId}") {
+        fun build(subjectId: Long?) = "subject_edit?subjectId=${subjectId ?: -1L}"
+    }
+    object SubjectDetail       : Destinations("subject_detail/{subjectId}") {
+        fun build(subjectId: Long) = "subject_detail/$subjectId"
+    }
+    object SlotList            : Destinations("slot_list/{subjectId}") {
+        fun build(subjectId: Long) = "slot_list/$subjectId"
+    }
+    object QrScan              : Destinations("qr_scan")
+    object Logbook             : Destinations("logbook/{subjectId}") {
+        fun build(subjectId: Long) = "logbook/$subjectId"
+    }
+    object StudyTimer          : Destinations("study_timer/{subjectId}") {
+        fun build(subjectId: Long) = "study_timer/$subjectId"
+    }
+    object Export              : Destinations("export")
+}
+
+
+// app/src/main/java/com/studytrack/india/presentation/navigation/AppNavHost.kt   (REPLACES Module 3 version)
+package com.studytrack.india.presentation.navigation
+
+import androidx.compose.runtime.Composable
+import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.navArgument
+import com.studytrack.india.presentation.debug.DevMenuScreen
+import com.studytrack.india.presentation.home.HomeStubScreen
+import com.studytrack.india.presentation.onboarding.ProfileSelectionScreen
+import com.studytrack.india.presentation.period.PeriodEditScreen
+import com.studytrack.india.presentation.period.PeriodEditViewModel
+import com.studytrack.india.presentation.period.PeriodListScreen
+import com.studytrack.india.presentation.settings.SettingsScreen
+
+@Composable
+fun AppNavHost(navController: NavHostController, startDestination: String) {
+    NavHost(navController = navController, startDestination = startDestination) {
+
+        composable(Destinations.ProfileSelection.route) {
+            ProfileSelectionScreen(onOnboardingComplete = {
+                navController.navigate(Destinations.Home.route) {
+                    popUpTo(Destinations.ProfileSelection.route) { inclusive = true }
+                }
+            })
+        }
+
+        composable(Destinations.Home.route) {
+            HomeStubScreen(onOpenSettings = { navController.navigate(Destinations.Settings.route) })
+        }
+
+        composable(Destinations.Settings.route) {
+            SettingsScreen(
+                onBack = { navController.popBackStack() },
+                onOpenPeriodList = { navController.navigate(Destinations.PeriodList.route) },
+                onOpenDevMenu = { navController.navigate(Destinations.DevMenu.route) }
+            )
+        }
+
+        composable(Destinations.DevMenu.route) {
+            DevMenuScreen(onBack = { navController.popBackStack() })
+        }
+
+        composable(Destinations.PeriodList.route) {
+            PeriodListScreen(
+                onBack = { navController.popBackStack() },
+                onAddPeriod = { navController.navigate(Destinations.PeriodEdit.build(null)) },
+                onEditPeriod = { id -> navController.navigate(Destinations.PeriodEdit.build(id)) }
+            )
+        }
+
+        composable(
+            route = Destinations.PeriodEdit.route,
+            arguments = listOf(navArgument(PeriodEditViewModel.ARG_PERIOD_ID) {
+                type = NavType.LongType
+                defaultValue = PeriodEditViewModel.NEW_PERIOD_SENTINEL
+            })
+        ) {
+            PeriodEditScreen(
+                onBack = { navController.popBackStack() },
+                onSaved = { navController.popBackStack() }
+            )
+        }
+    }
+}
+
+
+SETTINGSSCREEN ADDITIONS
+========================
+SettingsScreen.kt's signature changes:
+    fun SettingsScreen(
+        onBack: () -> Unit,
+        onOpenPeriodList: () -> Unit,
+        onOpenDevMenu: () -> Unit,        // NEW
+        viewModel: SettingsViewModel = hiltViewModel()
+    )
+
+And, just before the final Spacer at the end of the body, INSERT:
+
+    if (BuildConfig.DEBUG) {
+        Divider()
+        SectionHeader("Developer")
+        ClickableSettingRow(
+            label = "Developer options",
+            value = "Debug only",
+            onClick = onOpenDevMenu
+        )
+    }
+
+Plus add `import com.studytrack.india.BuildConfig` at the top.
+
+
+DAO + REPOSITORY ADDITIONS
+==========================
+
+AcademicPeriodDao.kt - append:
+    @Query("DELETE FROM academic_periods")
+    suspend fun deleteAll()
+
+AcademicPeriodRepository.kt - append:
+    suspend fun deleteAll()
+
+AcademicPeriodRepositoryImpl.kt - append:
+    override suspend fun deleteAll() = dao.deleteAll()
+
+
+BUSINESS LOGIC RULES
+--------------------
+- Timber.plant(...) is called exactly once, in StudyTrackApp.onCreate(), AFTER Hilt has injected
+  crashReporter/logRingBuffer/indianClock. No other code calls Timber.plant.
+- Thread.setDefaultUncaughtExceptionHandler is set exactly once via
+  crashReporter.installUncaughtHandler(). It preserves and delegates to the previous handler.
+- CrashReporter NEVER throws. All file I/O wrapped in safe { ... }.
+- CrashReporter keeps last 7 days of .log files. Older files deleted on every write.
+- LogRingBuffer is bounded at 500 entries. Memory only - does NOT survive app death.
+- ProductionLoggingTree.isLoggable returns false for priority < Log.WARN -> release builds
+  discard DEBUG/INFO/VERBOSE without disk I/O.
+- StrictModeInitializer.install() is called ONLY inside if (BuildConfig.DEBUG). Penalty is
+  LOG only, never CRASH or DIALOG.
+- SettingsScreen Developer row is rendered ONLY inside if (BuildConfig.DEBUG). Release APKs
+  cannot reach DevMenuScreen through the UI.
+- DebugSeeder only invokes existing use cases / repositories. Does NOT bypass validation.
+
+
+EDGE CASES
+----------
+1. filesDir/crash_logs/ doesn't exist on first launch -> crashDir lazy initializer calls
+   mkdirs(). If that fails (full disk), subsequent safe { append } no-ops.
+2. Disk full mid-write -> safe { } swallows IOException. Original crash propagates regardless.
+3. Two threads call LogRingBuffer.add concurrently -> synchronized(lock) serializes; no drops.
+4. App force-stopped -> in-memory ring buffer lost; file logs persist.
+5. StrictMode flags a violation during onCreate -> penaltyLog writes to Logcat; app continues.
+6. User taps "Force crash" -> RuntimeException -> uncaught handler -> original handler shows
+   OS crash dialog. End-to-end test of the handler chain.
+7. LeakCanary stores heap dump in cache/leakcanary (separate from filesDir/crash_logs/).
+8. DevMenu opened with no period yet -> counts are zero; seed button still works.
+9. Release APK: BuildConfig.DEBUG = false -> no DebugTree, no StrictMode, no LeakCanary deps;
+   DevMenu code compiled in but unreachable via UI.
+10. Timber.e called on main thread in release -> ProductionLoggingTree writes synchronously.
+    Acceptable in Module 4; revisit if profiling shows hot path.
+
+
+INTEGRATION CONTRACT
+--------------------
+Exposes:
+- CrashReporter (@Singleton): recordCrash, recordError, installUncaughtHandler, listLogFiles,
+  readLogFile, clearAllLogs. Every later module that catches exceptions in long-running
+  operations (geofencing, foreground service, WorkManager) MUST call recordCrash.
+- LogRingBuffer (@Singleton): modules use Timber.d/i/w/e; RingBufferTree mirrors automatically.
+- DebugSeeder (@Singleton): used ONLY by DevMenuViewModel.
+- Destinations.DevMenu.route = "dev_menu".
+- AcademicPeriodRepository.deleteAll() - usable by future "reset" features.
+
+Consumes:
+- IndianClock for timestamps
+- AppSettingsRepository, AcademicPeriodRepository for seeding/clearing
+- CreatePeriodUseCase for sample data
+- GetAppSettingsUseCase, GetAllPeriodsUseCase for dump views
+- BuildConfig.DEBUG flag
+
+
+SONNET CODING PROMPT
+====================
+
+You are implementing **Module 4 - Debug & Diagnostic Infrastructure** for **StudyTrack India**.
+Modules 1-3 are already in place; do not recreate their files.
+
+**Module goal (one sentence):** wire Timber logging (debug -> Logcat + ring buffer; release ->
+file via CrashReporter), StrictMode in debug builds, LeakCanary in debug builds, a CrashReporter
+writing rotating per-day files under filesDir/crash_logs/, and a hidden DevMenuScreen reachable
+from Settings -> Developer options ONLY when BuildConfig.DEBUG is true.
+
+**Tech additions (fixed versions):**
+- com.jakewharton.timber:timber:5.0.1 -- implementation
+- com.squareup.leakcanary:leakcanary-android:2.13 -- debugImplementation only
+
+**Files to create:** see "Files to create" list above.
+
+**Files to MODIFY (replace verbatim or append as specified):**
+- app/build.gradle.kts -- add the two deps
+- app/src/main/java/com/studytrack/india/StudyTrackApp.kt (full replacement)
+- app/src/main/java/com/studytrack/india/presentation/navigation/Destinations.kt (full replacement)
+- app/src/main/java/com/studytrack/india/presentation/navigation/AppNavHost.kt (full replacement)
+- app/src/main/java/com/studytrack/india/presentation/settings/SettingsScreen.kt (add onOpenDevMenu
+  parameter and the if (BuildConfig.DEBUG) Developer block, plus import BuildConfig)
+- app/src/main/java/com/studytrack/india/data/local/dao/AcademicPeriodDao.kt (append deleteAll())
+- app/src/main/java/com/studytrack/india/domain/repository/AcademicPeriodRepository.kt (append deleteAll())
+- app/src/main/java/com/studytrack/india/data/repository/AcademicPeriodRepositoryImpl.kt (append deleteAll())
+
+**Paste verbatim:** all 9 new Kotlin files in the plan above. Character-for-character.
+
+**Numbered business requirements:**
+1. StudyTrackApp.onCreate() order: super.onCreate(), installLogging(),
+   crashReporter.installUncaughtHandler(), if (debug) StrictModeInitializer.install(),
+   Timber.i(...).
+2. installLogging() plants exactly one tree: RingBufferTree in debug, ProductionLoggingTree in release.
+3. CrashReporter writes to ${context.filesDir}/crash_logs/yyyy-MM-dd.log using IndianClock.
+   Rotates >7-day-old files on every write.
+4. CrashReporter.installUncaughtHandler() preserves and delegates to the prior handler.
+5. All CrashReporter write paths inside safe { ... }. Reporter MUST NOT throw.
+6. LogRingBuffer is bounded at 500 entries (MAX_LINES). Oldest dropped via removeFirst().
+7. RingBufferTree.log() calls super.log(...) first (Logcat), then mirrors to ring buffer, then
+   routes priority >= Log.ERROR to CrashReporter.recordError.
+8. ProductionLoggingTree.isLoggable returns true only for priority >= Log.WARN. Lower priorities
+   silently dropped.
+9. StrictModeInitializer.install() uses penalty=LOG (never CRASH or DIALOG). Specific detectors,
+   not detectAll().
+10. DebugSeeder invokes existing use cases / repositories ONLY. Never inserts directly into DAO.
+11. SettingsScreen Developer row gated by if (BuildConfig.DEBUG). onOpenDevMenu callback added
+    but unused in release builds.
+12. DevMenuScreen shows: build info, DB version, period count, active id, action buttons (seed,
+    clear all, force crash), AppSettings dump (raw .toString()), crash log file list with size,
+    last 500 in-memory log lines, clear buttons for both.
+13. AcademicPeriodDao.deleteAll() and AcademicPeriodRepository.deleteAll() are added.
+
+**Numbered edge cases:**
+1. filesDir/crash_logs/ doesn't exist -> crashDir lazy initializer calls mkdirs().
+2. Disk full mid-write -> safe { } swallows IOException.
+3. Two threads call LogRingBuffer.add concurrently -> synchronized(lock) serializes.
+4. App force-stopped -> ring buffer lost; file logs persist.
+5. StrictMode flag during onCreate -> penaltyLog only; app continues.
+6. User taps "Force crash" -> RuntimeException -> uncaught handler -> original handler shows OS dialog.
+7. LeakCanary heap dump in cache/leakcanary (separate from crash_logs/).
+8. DevMenu opened with no period -> counts zero; seed still works.
+9. Release APK: BuildConfig.DEBUG = false -> no DebugTree/StrictMode/LeakCanary; DevMenu UI unreachable.
+10. Timber.e on main thread in release writes synchronously. Acceptable for Module 4.
+
+Write complete, compiling Kotlin. No TODOs. No placeholders. Do not create unlisted files. Do not
+deviate from the interfaces above. All dates/times: ZoneId.of('Asia/Kolkata') via IndianClock.
+Never ZoneId.systemDefault(). Medical profile features must be gated by:
+if (settings.studentProfile == StudentProfile.MEDICAL).
+
+================================================================================
+END OF MODULE 4
+================================================================================

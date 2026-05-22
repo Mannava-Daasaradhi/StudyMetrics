@@ -1,0 +1,26 @@
+package com.studytrack.india.domain.repository
+
+import com.studytrack.india.core.model.StudentProfile
+import com.studytrack.india.domain.model.AppSettings
+import kotlinx.coroutines.flow.Flow
+
+interface AppSettingsRepository {
+    /** Emits null until the user completes onboarding (first launch). */
+    fun observe(): Flow<AppSettings?>
+    suspend fun getOnce(): AppSettings?
+    suspend fun create(initial: AppSettings)
+    suspend fun updateStudentProfile(profile: StudentProfile)
+    suspend fun updateStudentName(name: String)
+    suspend fun updateAttendanceThreshold(threshold: Float)
+    suspend fun updateMaxCondonationPercent(percent: Float)
+    suspend fun updateGeofenceRadius(radius: Int)
+    suspend fun updateNotificationPreferences(
+        classReminders: Boolean,
+        attendanceAlerts: Boolean,
+        clinicalReminders: Boolean,
+        iaReminders: Boolean
+    )
+    suspend fun updateActivePeriodId(periodId: Long)
+    suspend fun markHolidaysSeeded()
+    suspend fun dismissBatteryPrompt()
+}
