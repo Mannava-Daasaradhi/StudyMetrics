@@ -1,0 +1,94 @@
+# StudyTrack India — .gitignore
+#
+# Intentionally KEPT in version control:
+#   - moduleN.txt / module6_amendment.txt / module6_5.txt  (planning handoff artifacts)
+#   - CLAUDE.md                                            (project rules for Claude / Sonnet)
+#   - gradle/wrapper/gradle-wrapper.jar                    (so fresh clones can build offline)
+#   - gradle.properties                                    (no secrets in this project)
+
+# ============================================================
+# Gradle
+# ============================================================
+.gradle/
+**/build/
+!gradle/wrapper/gradle-wrapper.jar
+gradle-app.setting
+.gradletasknamecache
+
+# ============================================================
+# Android build output
+# ============================================================
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+bin/
+gen/
+out/
+release/
+captures/
+.cxx/
+
+# Local SDK / NDK path — machine-specific, never commit
+local.properties
+
+# Keystore / signing — never commit secrets
+*.jks
+*.keystore
+keystore.properties
+signing.properties
+
+# ============================================================
+# IDE — Android Studio / IntelliJ
+# ============================================================
+# Ignore the whole .idea/ folder. If you ever want to share code style
+# with collaborators, narrow this by un-ignoring specific files like
+# .idea/codeStyles/ and .idea/inspectionProfiles/.
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# VS Code (in case you ever open the repo there)
+.vscode/
+
+# ============================================================
+# Kotlin
+# ============================================================
+.kotlin/
+
+# ============================================================
+# Crash / heap dumps / native logs
+# ============================================================
+*.log
+*.hprof
+hs_err_pid*
+replay_pid*
+
+# LeakCanary heap dumps (Module 4 — debug builds only)
+leakcanary-*.hprof
+
+# ============================================================
+# OS noise
+# ============================================================
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# ============================================================
+# Claude Code local config
+# ============================================================
+# Personal slash commands / settings. Comment this out if you want
+# to share your .claude/ setup (e.g. for the graphify skill).
+.claude/
+
+# ============================================================
+# Misc
+# ============================================================
+.cache/
+*.tmp
+*.swp
+*~
