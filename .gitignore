@@ -2,7 +2,8 @@
 #
 # Intentionally KEPT in version control:
 *.txt
-CLAUDE.md                                            
+*.md
+
 #   - gradle/wrapper/gradle-wrapper.jar                    (so fresh clones can build offline)
 #   - gradle.properties                                    (no secrets in this project)
 
