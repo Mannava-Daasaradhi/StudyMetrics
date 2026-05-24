@@ -1,8 +1,4 @@
 # StudyTrack India — .gitignore
-#
-# Intentionally KEPT in version control:
-*.txt
-*.md
 
 #   - gradle/wrapper/gradle-wrapper.jar                    (so fresh clones can build offline)
 #   - gradle.properties                                    (no secrets in this project)
@@ -85,6 +81,25 @@ $RECYCLE.BIN/
 # Personal slash commands / settings. Comment this out if you want
 # to share your .claude/ setup (e.g. for the graphify skill).
 .claude/
+
+# ============================================================
+# Local planning & session artifacts
+# ============================================================
+# CLAUDE.md — local project rules, intentionally not in git (see commit dda1f18)
+CLAUDE.md
+
+# Module plan files — local-only handoff artifacts, never push
+modules/
+
+# graphify input — local reference doc, regenerate with /graphify raw/ if lost
+raw/
+
+# ============================================================
+# graphify — auto-generated knowledge graph
+# ============================================================
+# Regenerate any time with: python -m graphify raw/
+graphify-out/
+.graphify_*
 
 # ============================================================
 # Misc

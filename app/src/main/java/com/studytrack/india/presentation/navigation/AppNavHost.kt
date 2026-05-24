@@ -16,6 +16,9 @@ import com.studytrack.india.presentation.period.PeriodEditScreen
 import com.studytrack.india.presentation.period.PeriodEditViewModel
 import com.studytrack.india.presentation.period.PeriodListScreen
 import com.studytrack.india.presentation.settings.SettingsScreen
+import com.studytrack.india.presentation.subject.SubjectEditScreen
+import com.studytrack.india.presentation.subject.SubjectEditViewModel
+import com.studytrack.india.presentation.subject.SubjectListScreen
 
 @Composable
 fun AppNavHost(navController: NavHostController, startDestination: String) {
@@ -30,7 +33,10 @@ fun AppNavHost(navController: NavHostController, startDestination: String) {
         }
 
         composable(Destinations.Home.route) {
-            HomeStubScreen(onOpenSettings = { navController.navigate(Destinations.Settings.route) })
+            HomeStubScreen(
+                onOpenSettings = { navController.navigate(Destinations.Settings.route) },
+                onOpenSubjects = { navController.navigate(Destinations.SubjectList.route) }
+            )
         }
 
         composable(Destinations.Settings.route) {
@@ -83,6 +89,27 @@ fun AppNavHost(navController: NavHostController, startDestination: String) {
             })
         ) {
             HolidayEditScreen(
+                onBack = { navController.popBackStack() },
+                onSaved = { navController.popBackStack() }
+            )
+        }
+
+        composable(Destinations.SubjectList.route) {
+            SubjectListScreen(
+                onBack = { navController.popBackStack() },
+                onAddSubject = { navController.navigate(Destinations.SubjectEdit.build(null)) },
+                onEditSubject = { id -> navController.navigate(Destinations.SubjectEdit.build(id)) }
+            )
+        }
+
+        composable(
+            route = Destinations.SubjectEdit.route,
+            arguments = listOf(navArgument(SubjectEditViewModel.ARG_SUBJECT_ID) {
+                type = NavType.LongType
+                defaultValue = SubjectEditViewModel.NEW_SUBJECT_SENTINEL
+            })
+        ) {
+            SubjectEditScreen(
                 onBack = { navController.popBackStack() },
                 onSaved = { navController.popBackStack() }
             )

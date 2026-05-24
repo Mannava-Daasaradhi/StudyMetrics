@@ -2,7 +2,9 @@ package com.studytrack.india.data.local
 
 import androidx.room.TypeConverter
 import com.studytrack.india.core.model.MbbsPhase
+import com.studytrack.india.core.model.MedicalClassType
 import com.studytrack.india.core.model.StudentProfile
+import com.studytrack.india.core.model.SubjectType
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -31,4 +33,10 @@ class CommonTypeConverters {
 
     @TypeConverter fun mbbsPhaseToString(p: MbbsPhase?): String? = p?.name
     @TypeConverter fun stringToMbbsPhase(s: String?): MbbsPhase? = s?.let { MbbsPhase.valueOf(it) }
+
+    @TypeConverter fun subjectTypeToString(t: SubjectType?): String? = t?.name
+    @TypeConverter fun stringToSubjectType(s: String?): SubjectType? = s?.let { SubjectType.valueOf(it) }
+
+    @TypeConverter fun medicalClassTypeToString(t: MedicalClassType?): String? = t?.name
+    @TypeConverter fun stringToMedicalClassType(s: String?): MedicalClassType? = s?.let { MedicalClassType.valueOf(it) }
 }
