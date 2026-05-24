@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.studytrack.india.data.local.AppDatabase
 import com.studytrack.india.data.local.dao.AcademicPeriodDao
 import com.studytrack.india.data.local.dao.AppSettingsDao
+import com.studytrack.india.data.local.dao.HolidayDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -24,4 +25,5 @@ object DatabaseModule {
 
     @Provides fun provideAppSettingsDao(db: AppDatabase): AppSettingsDao = db.appSettingsDao()
     @Provides fun provideAcademicPeriodDao(db: AppDatabase): AcademicPeriodDao = db.academicPeriodDao()
+    @Provides fun provideHolidayDao(db: AppDatabase): HolidayDao = db.holidayDao()
 }

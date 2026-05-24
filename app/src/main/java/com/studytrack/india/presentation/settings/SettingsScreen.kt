@@ -29,6 +29,7 @@ import kotlin.math.roundToInt
 fun SettingsScreen(
     onBack: () -> Unit,
     onOpenPeriodList: () -> Unit,
+    onOpenHolidayList: () -> Unit,
     onOpenDevMenu: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
@@ -61,6 +62,14 @@ fun SettingsScreen(
                 label = "Active period",
                 value = state.activePeriodDisplay,
                 onClick = onOpenPeriodList
+            )
+
+            Divider()
+            SectionHeader("Calendar")
+            ClickableSettingRow(
+                label = "Holidays",
+                value = "Manage",
+                onClick = onOpenHolidayList
             )
 
             Divider()

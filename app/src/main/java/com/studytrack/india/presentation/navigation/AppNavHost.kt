@@ -7,6 +7,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.studytrack.india.presentation.debug.DevMenuScreen
+import com.studytrack.india.presentation.holiday.HolidayEditScreen
+import com.studytrack.india.presentation.holiday.HolidayEditViewModel
+import com.studytrack.india.presentation.holiday.HolidayListScreen
 import com.studytrack.india.presentation.home.HomeStubScreen
 import com.studytrack.india.presentation.onboarding.ProfileSelectionScreen
 import com.studytrack.india.presentation.period.PeriodEditScreen
@@ -34,6 +37,7 @@ fun AppNavHost(navController: NavHostController, startDestination: String) {
             SettingsScreen(
                 onBack = { navController.popBackStack() },
                 onOpenPeriodList = { navController.navigate(Destinations.PeriodList.route) },
+                onOpenHolidayList = { navController.navigate(Destinations.HolidayList.route) },
                 onOpenDevMenu = { navController.navigate(Destinations.DevMenu.route) }
             )
         }
@@ -58,6 +62,27 @@ fun AppNavHost(navController: NavHostController, startDestination: String) {
             })
         ) {
             PeriodEditScreen(
+                onBack = { navController.popBackStack() },
+                onSaved = { navController.popBackStack() }
+            )
+        }
+
+        composable(Destinations.HolidayList.route) {
+            HolidayListScreen(
+                onBack = { navController.popBackStack() },
+                onAddHoliday = { navController.navigate(Destinations.HolidayEdit.build(null)) },
+                onEditHoliday = { id -> navController.navigate(Destinations.HolidayEdit.build(id)) }
+            )
+        }
+
+        composable(
+            route = Destinations.HolidayEdit.route,
+            arguments = listOf(navArgument(HolidayEditViewModel.ARG_HOLIDAY_ID) {
+                type = NavType.LongType
+                defaultValue = HolidayEditViewModel.NEW_HOLIDAY_SENTINEL
+            })
+        ) {
+            HolidayEditScreen(
                 onBack = { navController.popBackStack() },
                 onSaved = { navController.popBackStack() }
             )

@@ -3,6 +3,7 @@ package com.studytrack.india.presentation.onboarding
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.studytrack.india.core.model.StudentProfile
+import com.studytrack.india.domain.usecase.holiday.SeedNationalHolidaysUseCase
 import com.studytrack.india.domain.usecase.settings.CompleteOnboardingUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,7 +18,8 @@ import javax.inject.Inject
 
 @HiltViewModel
 class ProfileSelectionViewModel @Inject constructor(
-    private val completeOnboarding: CompleteOnboardingUseCase
+    private val completeOnboarding: CompleteOnboardingUseCase,
+    private val seedHolidays: SeedNationalHolidaysUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ProfileSelectionUiState())
@@ -45,6 +47,7 @@ class ProfileSelectionViewModel @Inject constructor(
             _uiState.update { it.copy(isSubmitting = true) }
             when (completeOnboarding(profile, state.name)) {
                 CompleteOnboardingUseCase.Result.Success -> {
+                    seedHolidays()
                     _uiState.update { it.copy(isSubmitting = false) }
                     _navigateToHome.tryEmit(Unit)
                 }

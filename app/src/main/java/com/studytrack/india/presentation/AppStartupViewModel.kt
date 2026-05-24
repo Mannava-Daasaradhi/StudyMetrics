@@ -2,6 +2,7 @@ package com.studytrack.india.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.studytrack.india.domain.usecase.holiday.SeedNationalHolidaysUseCase
 import com.studytrack.india.domain.usecase.settings.GetAppSettingsUseCase
 import com.studytrack.india.presentation.navigation.Destinations
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -14,7 +15,8 @@ import javax.inject.Inject
 
 @HiltViewModel
 class AppStartupViewModel @Inject constructor(
-    private val getAppSettings: GetAppSettingsUseCase
+    private val getAppSettings: GetAppSettingsUseCase,
+    private val seedHolidays: SeedNationalHolidaysUseCase
 ) : ViewModel() {
 
     private val _startDestination = MutableStateFlow<String?>(null)
@@ -28,6 +30,9 @@ class AppStartupViewModel @Inject constructor(
             } else {
                 Destinations.Home.route
             }
+        }
+        viewModelScope.launch {
+            seedHolidays()
         }
     }
 }

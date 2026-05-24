@@ -10,6 +10,10 @@ sealed class Destinations(val route: String) {
     object PeriodEdit          : Destinations("period_edit?periodId={periodId}") {
         fun build(periodId: Long?) = "period_edit?periodId=${periodId ?: -1L}"
     }
+    object HolidayList         : Destinations("holiday_list")
+    object HolidayEdit         : Destinations("holiday_edit?holidayId={holidayId}") {
+        fun build(holidayId: Long?) = "holiday_edit?holidayId=${holidayId ?: -1L}"
+    }
     object SubjectList         : Destinations("subject_list")
     object SubjectEdit         : Destinations("subject_edit?subjectId={subjectId}") {
         fun build(subjectId: Long?) = "subject_edit?subjectId=${subjectId ?: -1L}"
