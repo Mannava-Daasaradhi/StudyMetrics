@@ -20,10 +20,10 @@ import kotlin.coroutines.resume
  * Single-shot location fetch via FusedLocationProviderClient. Used ONLY by
  * GeofenceEditScreen's "Use current location" button.
  *
- * Why single-shot (rule #6): a LocationListener or LocationCallback would
- * receive continuous updates and is forbidden by the architecture. The
- * getCurrentLocation API is a one-time fetch with an OS-managed cancellation
- * token — by design, it cannot leak into continuous tracking.
+ * Why single-shot (rule #6): the continuous-update listener/callback APIs
+ * are forbidden by the architecture. The getCurrentLocation API is a
+ * one-time fetch with an OS-managed cancellation token — by design, it
+ * cannot leak into continuous tracking.
  *
  * Returns null if:
  *   - ACCESS_FINE_LOCATION is not granted
