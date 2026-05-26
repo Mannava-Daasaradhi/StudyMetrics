@@ -5,6 +5,7 @@ import com.studytrack.india.data.repository.AppSettingsRepositoryImpl
 import com.studytrack.india.data.repository.AttendanceRecordRepositoryImpl
 import com.studytrack.india.data.repository.ClassSlotRepositoryImpl
 import com.studytrack.india.data.repository.ClinicalPostingRepositoryImpl
+import com.studytrack.india.data.repository.GeofenceLocationRepositoryImpl
 import com.studytrack.india.data.repository.HolidayRepositoryImpl
 import com.studytrack.india.data.repository.SubjectRepositoryImpl
 import com.studytrack.india.domain.repository.AcademicPeriodRepository
@@ -12,6 +13,7 @@ import com.studytrack.india.domain.repository.AppSettingsRepository
 import com.studytrack.india.domain.repository.AttendanceRecordRepository
 import com.studytrack.india.domain.repository.ClassSlotRepository
 import com.studytrack.india.domain.repository.ClinicalPostingRepository
+import com.studytrack.india.domain.repository.GeofenceLocationRepository
 import com.studytrack.india.domain.repository.HolidayRepository
 import com.studytrack.india.domain.repository.SubjectRepository
 import dagger.Binds
@@ -44,4 +46,7 @@ abstract class RepositoryModule {
 
     @Binds @Singleton
     abstract fun bindAttendanceRecordRepository(impl: AttendanceRecordRepositoryImpl): AttendanceRecordRepository
+
+    @Binds @Singleton
+    abstract fun bindGeofenceLocationRepository(impl: GeofenceLocationRepositoryImpl): GeofenceLocationRepository
 }

@@ -14,12 +14,13 @@ half-built state. Your job:
 This prompt is self-contained. Do everything described here, then
 end your turn with a one-paragraph summary and appropriate commit message.
 
-> **Context budget awareness:** Three modules are large enough to
-> overflow a single session: **Module 12 (47 files), Module 13 (54
-> files), Module 17 (~55 files)**. Each of these is automatically
-> split into **Phase A** (data layer) and **Phase B** (presentation
-> layer). The split protocol is defined in the "Large Module
-> Protocol" section below. All other modules fit in one session.
+> **Context budget awareness:** Eight modules are large enough to
+> overflow a single session: **Modules 9, 10, 12, 13, 14, 15, 16, 17**.
+> Each is automatically split into **Phase A** (data + domain + di)
+> and **Phase B** (presentation + manifest + res/xml). The split
+> protocol is defined in the "Large Module Protocol" section below.
+> Modules 11 and 18 fit in one session as long as you follow the
+> two-pass read pattern in Step 3.
 
 ---
 
@@ -116,37 +117,67 @@ If **every** landmark already exists, stop and tell the user
 
 ---
 
-## Step 3 — Read the module plan
+## Step 3 — Read the module plan **strategically** (NEVER end-to-end)
 
-Open `modules/moduleN.txt` and read it **end to end**. The plan
-follows a fixed structure:
+Module plans are 1500–4500 lines. Reading any of them end-to-end
+will overflow your context before you finish implementing.
+**You must use a two-pass read.**
 
-- `WHAT THIS BUILDS` — feature overview
-- `DEPENDS ON` — which prior modules' types/repos you'll use
-- `GRADLE` — new dependencies (if any)
-- `MANIFEST` — permission / provider / receiver / service changes
-- `RESOURCES` — drawables / XML / strings
-- `FILES TO CREATE (N)` — every new source file with path
-- `FILES TO MODIFY (M)` — surgical edits to existing files
-- Code skeletons section by section
-- `BUSINESS RULES` — invariants you must NOT relax
-- `EDGE CASES` — explicit handling required
-- `INTEGRATION CONTRACT` — what types you must expose for later modules
-- `SONNET CODING PROMPT (verbatim handoff)` — your actual brief
+### Pass 1 — Read the SONNET CODING PROMPT brief only
 
-**Jump to the `SONNET CODING PROMPT` section** (near the end of
-the file, marked by a `================` header). That section
-contains:
+```
+Grep "^SONNET CODING PROMPT" modules/moduleN.txt -n   →  line L_sonnet
+Read modules/moduleN.txt offset=L_sonnet limit=300
+```
 
-- the stack reminder
-- non-negotiable rules
-- file counts to verify against
-- testing checklist
-- a "WHAT NOT TO DO" list
-- an `OUTPUT FORMAT` numbered implementation order
+That section (the last ~150–300 lines of the file) contains:
 
-**Follow that OUTPUT FORMAT exactly.** It tells you which files
-to create in which order, and where to pause for a gradle build.
+- numbered business requirements (ENFORCE list)
+- the full list of files to create + files to modify
+- file count to verify against
+- "Paste verbatim:" pointers to which code blocks live where
+- a final WHAT NOT TO DO checklist
+
+The brief tells you **what to build and in what order**. It does
+NOT contain the code skeletons themselves — those live earlier
+in the file. **Do not read those earlier sections yet.**
+
+The plan's overall structure (for reference, not for reading) is:
+
+- `WHAT THIS BUILDS` / `DEPENDS ON` / `GRADLE` / `MANIFEST` / `RESOURCES`
+  — already summarized in CLAUDE.md + memory + this prompt
+- `FILES TO CREATE (N)` / `FILES TO MODIFY (M)` — file list lives
+  in the SONNET CODING PROMPT brief; no need to read it twice
+- **Code skeletons section by section** — pull these in Pass 2
+  per file, NEVER all at once
+- `BUSINESS RULES` / `EDGE CASES` — collapsed into the ENFORCE list
+  in the SONNET CODING PROMPT
+- `INTEGRATION CONTRACT` — only matters for the *next* module; skip
+- `SONNET CODING PROMPT` ← Pass 1 reads this
+
+### Pass 2 — Read each file's code skeleton at implementation time
+
+For each file you're about to create or modify (one at a time, or
+one batch at a time per the brief's OUTPUT FORMAT):
+
+```
+Grep "<exact filename or unique header line>" modules/moduleN.txt -n
+Read modules/moduleN.txt offset=<that line> limit=<size of skeleton, usually 30-120>
+```
+
+Section headers in the plan are framed by lines of `=` characters,
+so a good probe is `Grep "^=+$|<filename>"` and pick the right hit.
+File-specific headers also use the filename verbatim, e.g.
+`GeofenceLocationEntity.kt`. Read just that block, write/edit the
+file, move on. **Do not retain skeletons after the file is shipped.**
+
+### Why this matters
+
+Reading the full plan end-to-end before implementing puts the
+entire 2000–4500-line file in context AND keeps it there for every
+subsequent tool call. With two-pass reading you hold ~200 lines of
+brief + the current file's ~60-line skeleton — typically a 90%
+context reduction vs. the naïve "read the plan first" approach.
 
 ### Special cases
 
@@ -162,9 +193,13 @@ to create in which order, and where to pause for a gradle build.
 
 ## Step 4 — Implement, file by file
 
-Follow the OUTPUT FORMAT block from the module plan **verbatim**.
-For each file:
+Follow the file order from the SONNET CODING PROMPT brief
+(Pass 1). For each file:
 
+0. **Pass-2 Read the plan's code skeleton for THIS file only.**
+   Grep for the filename inside `modules/moduleN.txt`, then
+   `Read` with `offset` + `limit` to pull in just that block.
+   Do NOT read sibling skeletons until you're working on them.
 1. **Read** any existing file you're about to modify (the `Edit`
    tool requires this).
 2. **Create** new files with the `Write` tool using the absolute
@@ -336,15 +371,26 @@ prompt again when they want the next module.
 
 ## Large Module Protocol
 
-Three modules exceed ~35 files and will overflow a single session.
-They are split into two phases. **Do not attempt both phases in
-one session.**
+Eight modules exceed ~35 files OR ~2400 plan lines and will overflow a
+single session. They are split into two phases. **Do not attempt both
+phases in one session.** Use the universal Phase A/B boundary rule
+(below the table): data/ + domain/ + di/ in A, presentation/ + manifest
++ res/xml in B.
 
-| Module | Total files | Phase A (data layer) | Phase B (presentation) |
-|--------|------------|----------------------|------------------------|
-| 12 | 47 | Entity, DAO, migration, repo interface+impl, PhotoStorage, all 9 use cases, DI bindings, AppDatabase bump | 3 Screens + 4 ViewModels + UiState files + nav changes + manifest + file_paths.xml edit |
-| 13 | 54 | Entity, DAO, migration, repo interface+impl, StudySessionService, StudySessionTickStateHolder, StudySessionNotificationHelper, all 16 use cases, DI, AppDatabase bump | 3 Screens + ViewModels + UiState + ResumeSessionBanner composable + nav changes + manifest service+perms + HomeStubViewModel/Screen edits |
-| 17 | ~55 | BackupZipPacker, BackupZipUnpacker, BackupPaths, BackupNamer, PasswordValidator, IntegrityHasher, ExportPaths edits, all 6 use cases, serialization DTOs, WipeAllDataUseCase, DI bindings | 3 Screens + ViewModels + UiState + nav changes + gradle deps + SettingsScreen edit + WipeConfirmDialog |
+| Module | Files | Plan lines | Phase A (data layer) | Phase B (presentation) |
+|--------|-------|-----------|----------------------|------------------------|
+| 9  | 42 | 2400 | Entity, DAO, migration (DB v7), repo interface+impl, GeofenceManager, both BroadcastReceivers, PlayServicesAvailability, all 9 use cases + 2 sealed results, DI (GeofenceModule + AppCoroutineModule) | 2 Screens + 2 ViewModels + UiState + CurrentLocationProvider + LocationPermissionUtil + nav changes + manifest 3 perms + 2 receivers + StudyTrackApp edit + SubjectListScreen overflow edit |
+| 10 | 40 | 2970 | Entity, DAO, migration (DB v8), repo, QrPayload, QrCodeGenerator, MlKitBarcodeProvider, QrScannerAnalyzer, all 6 use cases + 2 sealed results, DI bindings, AppDatabase bump | 3 Screens (QrScannerScreen + QrManagerScreen + QrViewScreen) + ViewModels + UiState + CameraPermissionUtil + FileProvider declaration + file_paths.xml + nav changes + manifest CAMERA + uses-feature + gradle deps + SubjectListScreen + HomeStubScreen edits |
+| 12 | 47 | 4574 | Entity, DAO, migration (DB v9), repo, PhotoStorage, all 9 use cases, DI bindings, AppDatabase bump | 3 Screens + photo viewer + 4 ViewModels + UiState + SecureScreen composable + nav + manifest + file_paths.xml append |
+| 13 | 54 | 3650 | Entity, DAO, migration (DB v10), repo, StudySessionService, StudySessionTickStateHolder, StudySessionNotificationHelper, all 16 use cases, DI, AppDatabase bump | 3 Screens + ViewModels + UiState + ResumeSessionBanner + ElapsedTimeDisplay + SubjectPickerDropdown + nav + manifest service + 2 perms + HomeStubViewModel/Screen edits |
+| 14 | 41 | 2574 | Entity changes (5 AppSettings booleans via MIGRATION_10_11), 4 new @HiltWorker classes, NotificationHelper full-replace, 16 use cases + sealed NotificationDispatchResult, DI, AppDatabase bump | NotificationsSettingsScreen + ViewModel + UiState + 4 drawables + nav route swap (replaces SettingsScreen inline row) + SettingsScreen edit + StudyTrackApp reconcile-chain edits |
+| 15 | 40 | 3276 | 5 new use cases (ObserveTodaySchedule / ObserveUpcomingIas / CheckBatteryOptimization / GetOemInstructions / CalculateAtRiskCount), OemDetection util, OemInstructionsCatalog (10 OEMs), BatteryOptimizationCheck | HomeScreen (full replace of HomeStubScreen) + SubjectDetailScreen + BatteryWalkthroughScreen + 3 ViewModels + UiState + BatteryBanner / GreetingCard / TodayScheduleSection / PillarProgressRow / SubjectGrid / QuickActionsList / IaCountdownBadge composables + nav route rename + manifest REQUEST_IGNORE_BATTERY_OPTIMIZATIONS + SubjectListScreen tap-card edit |
+| 16 | 38 | 3378 | 8 use cases (5 generators + Observe + Delete + DeleteAll), ExportPaths / ExportNamer / PdfExporter / CsvExporter utilities, 8-branch ExportResult, repo observeInRange additions | ExportScreen + ViewModel + UiState + 5 ExportTypeCard composables + RecentExportsList + privacy warning dialog + SettingsScreen edit + nav + 3 gradle deps |
+| 17 | ~55 | 2620 | BackupZipPacker, BackupZipUnpacker, BackupPaths, BackupNamer, PasswordValidator, IntegrityHasher, ExportPaths edits, 6 use cases + WipeAllDataUseCase, serialization DTOs, DI bindings | BackupRestoreScreen + CreateBackupScreen + RestoreFlowScreen + 3 ViewModels + UiState + nav + gradle deps + SettingsScreen edit + TypeToConfirmDialog composable + ProfileSelectionScreen restore-link |
+
+Modules 11 (24 files / 2033 lines) and 18 (15 files / 1519 lines) are
+intentionally NOT split — small enough to fit when Steps 1–3 follow
+the two-pass read pattern.
 
 ### How Phase A ends (Step 7 for large modules)
 
@@ -451,17 +497,17 @@ AppDatabase version bump and migration always belong to **Phase A**.
 5.  Indian Holiday Calendar (DB v3)                [DONE]
 6.  Subject Management (DB v4)                     [DONE]  amendment already applied
 6.5. MBBS Curriculum Quick-Add (no DB)
-7.  Class Slots + Clinical Postings (DB v5)
-8.  Attendance Core (DB v6)
-9.  GPS Geofencing (DB v7)
-10. QR Code Scanning (DB v8)
+7.  Class Slots + Clinical Postings (DB v5)        [DONE]
+8.  Attendance Core (DB v6)                        [DONE]
+9.  GPS Geofencing (DB v7)                                   *** 42 files / 2400 lines — SPLIT A/B ***
+10. QR Code Scanning (DB v8)                                 *** 40 files / 2970 lines — SPLIT A/B ***
 11. WorkManager Auto-prompts (no DB change)
-12. Medical Logbook (DB v9)            FLAG_SECURE enforced  *** 47 files — SPLIT A/B ***
-13. Study Session Timer (DB v10)       foreground service    *** 54 files — SPLIT A/B ***
-14. Notifications System (DB v11)      4 channels + per-channel toggle
-15. Home + Subject Detail + Battery banner (no DB)
-16. Export (no DB)                     PDF + CSV + share
-17. Backup / Restore + Wipe-all (no DB)                      *** ~55 files — SPLIT A/B ***
+12. Medical Logbook (DB v9)            FLAG_SECURE enforced  *** 47 files / 4574 lines — SPLIT A/B ***
+13. Study Session Timer (DB v10)       foreground service    *** 54 files / 3650 lines — SPLIT A/B ***
+14. Notifications System (DB v11)      4 channels + per-channel toggle  *** 41 files / 2574 lines — SPLIT A/B ***
+15. Home + Subject Detail + Battery banner (no DB)           *** 40 files / 3276 lines — SPLIT A/B ***
+16. Export (no DB)                     PDF + CSV + share     *** 38 files / 3378 lines — SPLIT A/B ***
+17. Backup / Restore + Wipe-all (no DB)                      *** ~55 files / 2620 lines — SPLIT A/B ***
 18. SQLCipher at-rest encryption (no DB schema; transparent below Room)
 ```
 

@@ -8,6 +8,7 @@ import com.studytrack.india.data.local.dao.AppSettingsDao
 import com.studytrack.india.data.local.dao.AttendanceRecordDao
 import com.studytrack.india.data.local.dao.ClassSlotDao
 import com.studytrack.india.data.local.dao.ClinicalPostingDao
+import com.studytrack.india.data.local.dao.GeofenceLocationDao
 import com.studytrack.india.data.local.dao.HolidayDao
 import com.studytrack.india.data.local.dao.SubjectDao
 import dagger.Module
@@ -34,4 +35,5 @@ object DatabaseModule {
     @Provides fun provideClassSlotDao(db: AppDatabase): ClassSlotDao = db.classSlotDao()
     @Provides fun provideClinicalPostingDao(db: AppDatabase): ClinicalPostingDao = db.clinicalPostingDao()
     @Provides fun provideAttendanceRecordDao(db: AppDatabase): AttendanceRecordDao = db.attendanceRecordDao()
+    @Provides fun provideGeofenceLocationDao(db: AppDatabase): GeofenceLocationDao = db.geofenceLocationDao()
 }

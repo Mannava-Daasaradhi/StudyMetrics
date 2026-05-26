@@ -97,6 +97,9 @@ dependencies {
     implementation("com.jakewharton.timber:timber:5.0.1")
     debugImplementation("com.squareup.leakcanary:leakcanary-android:2.13")
 
+    // Play Services (location/geofencing)
+    implementation("com.google.android.gms:play-services-location:21.2.0")
+
     // Coroutines
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
 

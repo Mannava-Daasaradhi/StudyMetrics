@@ -107,6 +107,27 @@ val MIGRATION_4_5: Migration = object : Migration(4, 5) {
     }
 }
 
+val MIGRATION_6_7: Migration = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `geofence_locations` (
+                `id` INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                `subjectId` INTEGER NOT NULL,
+                `name` TEXT NOT NULL,
+                `latitude` REAL NOT NULL,
+                `longitude` REAL NOT NULL,
+                `createdAt` INTEGER NOT NULL,
+                FOREIGN KEY(`subjectId`) REFERENCES `subjects`(`id`)
+                    ON UPDATE NO ACTION ON DELETE CASCADE
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_geofence_locations_subjectId` ON `geofence_locations` (`subjectId`)")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_geofence_locations_subjectId_name` ON `geofence_locations` (`subjectId`, `name`)")
+    }
+}
+
 val MIGRATION_5_6: Migration = object : Migration(5, 6) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL(
