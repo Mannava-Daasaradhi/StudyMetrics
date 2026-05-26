@@ -28,6 +28,12 @@ import com.studytrack.india.presentation.slot.SlotEditScreen
 import com.studytrack.india.presentation.slot.SlotEditViewModel
 import com.studytrack.india.presentation.slot.SlotListScreen
 import com.studytrack.india.presentation.slot.SlotListViewModel
+import com.studytrack.india.presentation.geofence.GeofenceEditScreen
+import com.studytrack.india.presentation.geofence.GeofenceListScreen
+import com.studytrack.india.presentation.qr.QrManagerScreen
+import com.studytrack.india.presentation.qr.QrScannerScreen
+import com.studytrack.india.presentation.qr.QrViewScreen
+import com.studytrack.india.presentation.quickmark.QuickMarkScreen
 import com.studytrack.india.presentation.subject.SubjectEditScreen
 import com.studytrack.india.presentation.subject.SubjectEditViewModel
 import com.studytrack.india.presentation.subject.SubjectListScreen
@@ -48,7 +54,9 @@ fun AppNavHost(navController: NavHostController, startDestination: String) {
             HomeStubScreen(
                 onOpenSettings = { navController.navigate(Destinations.Settings.route) },
                 onOpenSubjects = { navController.navigate(Destinations.SubjectList.route) },
-                onOpenAttendance = { navController.navigate(Destinations.AttendanceSummary.route) }
+                onOpenAttendance = { navController.navigate(Destinations.AttendanceSummary.route) },
+                onNavigateToQrScanner = { navController.navigate(Destinations.QrScanner.route()) },
+                onNavigateToQrManager = { navController.navigate(Destinations.QrManager.route()) }
             )
         }
 
@@ -114,6 +122,8 @@ fun AppNavHost(navController: NavHostController, startDestination: String) {
                 onEditSubject = { id -> navController.navigate(Destinations.SubjectEdit.build(id)) },
                 onOpenSlots = { id -> navController.navigate(Destinations.SlotList.build(id)) },
                 onOpenPostings = { id -> navController.navigate(Destinations.PostingList.build(id)) },
+                onOpenGeofences = { id -> navController.navigate(Destinations.GeofenceList.build(id)) },
+                onOpenQrManagement = { id -> navController.navigate(Destinations.QrView.route(id)) },
                 onOpenAttendance = { id -> navController.navigate(Destinations.AttendanceDetail.build(id)) }
             )
         }
@@ -238,6 +248,68 @@ fun AppNavHost(navController: NavHostController, startDestination: String) {
                 onBack = { navController.popBackStack() },
                 onSaved = { navController.popBackStack() }
             )
+        }
+
+        composable(
+            route = Destinations.GeofenceList.route,
+            arguments = listOf(navArgument(Destinations.GeofenceList.ARG_SUBJECT_ID) { type = NavType.LongType })
+        ) {
+            GeofenceListScreen(
+                onBack = { navController.popBackStack() },
+                onOpenEdit = { sid, gid -> navController.navigate(Destinations.GeofenceEdit.build(sid, gid)) }
+            )
+        }
+
+        composable(
+            route = Destinations.GeofenceEdit.route,
+            arguments = listOf(
+                navArgument(Destinations.GeofenceEdit.ARG_SUBJECT_ID) { type = NavType.LongType },
+                navArgument(Destinations.GeofenceEdit.ARG_GEOFENCE_ID) {
+                    type = NavType.LongType; defaultValue = 0L
+                }
+            )
+        ) {
+            GeofenceEditScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(route = Destinations.QrScanner.route) {
+            QrScannerScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(route = Destinations.QrManager.route) {
+            QrManagerScreen(
+                onBack = { navController.popBackStack() },
+                onOpenSubjectQr = { subjectId ->
+                    navController.navigate(Destinations.QrView.route(subjectId))
+                }
+            )
+        }
+
+        composable(
+            route = Destinations.QrView.route,
+            arguments = listOf(
+                navArgument(Destinations.QrView.ARG_SUBJECT_ID) { type = NavType.LongType }
+            )
+        ) { entry ->
+            val subjectId = entry.arguments?.getLong(Destinations.QrView.ARG_SUBJECT_ID) ?: 0L
+            QrViewScreen(
+                subjectId = subjectId,
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(
+            route = Destinations.QuickMark.route,
+            arguments = listOf(
+                navArgument(Destinations.QuickMark.ARG_SLOT_ID) { type = NavType.LongType },
+                navArgument(Destinations.QuickMark.ARG_DATE) { type = NavType.StringType }
+            )
+        ) {
+            QuickMarkScreen(onBack = { navController.popBackStack() })
         }
     }
 }

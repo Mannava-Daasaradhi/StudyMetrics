@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.QrCode2
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.MenuBook
@@ -16,6 +19,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -39,6 +43,8 @@ fun HomeStubScreen(
     onOpenSettings: () -> Unit,
     onOpenSubjects: () -> Unit,
     onOpenAttendance: () -> Unit,
+    onNavigateToQrScanner: () -> Unit,
+    onNavigateToQrManager: () -> Unit,
     viewModel: HomeStubViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -157,6 +163,28 @@ fun HomeStubScreen(
                     trailingContent = {
                         Icon(Icons.Outlined.ChevronRight, contentDescription = null)
                     }
+                )
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            Card(modifier = Modifier.fillMaxWidth()) {
+                ListItem(
+                    headlineContent = { Text("Scan QR") },
+                    supportingContent = { Text("Mark attendance by scanning a QR code") },
+                    leadingContent = {
+                        Icon(Icons.Filled.QrCodeScanner, contentDescription = null)
+                    },
+                    modifier = Modifier.clickable { onNavigateToQrScanner() }
+                )
+                HorizontalDivider()
+                ListItem(
+                    headlineContent = { Text("Manage QR codes") },
+                    supportingContent = { Text("Per-subject scannable codes") },
+                    leadingContent = {
+                        Icon(Icons.Filled.QrCode2, contentDescription = null)
+                    },
+                    modifier = Modifier.clickable { onNavigateToQrManager() }
                 )
             }
         }

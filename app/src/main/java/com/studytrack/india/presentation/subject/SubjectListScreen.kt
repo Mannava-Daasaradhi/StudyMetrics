@@ -62,6 +62,8 @@ fun SubjectListScreen(
     onEditSubject: (Long) -> Unit,
     onOpenSlots: (Long) -> Unit,
     onOpenPostings: (Long) -> Unit,
+    onOpenGeofences: (Long) -> Unit,
+    onOpenQrManagement: (Long) -> Unit,
     onOpenAttendance: (Long) -> Unit,
     viewModel: SubjectListViewModel = hiltViewModel()
 ) {
@@ -180,6 +182,8 @@ fun SubjectListScreen(
                         onClick = { onEditSubject(subject.id) },
                         onOpenSlots = { onOpenSlots(subject.id) },
                         onOpenPostings = { onOpenPostings(subject.id) },
+                        onOpenGeofences = { onOpenGeofences(subject.id) },
+                        onOpenQrManagement = { onOpenQrManagement(subject.id) },
                         onOpenAttendance = { onOpenAttendance(subject.id) },
                         onDelete = { subjectPendingDelete = subject }
                     )
@@ -243,6 +247,8 @@ private fun SubjectCard(
     onClick: () -> Unit,
     onOpenSlots: () -> Unit,
     onOpenPostings: () -> Unit,
+    onOpenGeofences: () -> Unit,
+    onOpenQrManagement: () -> Unit,
     onOpenAttendance: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -322,6 +328,20 @@ private fun SubjectCard(
                             }
                         )
                     }
+                    DropdownMenuItem(
+                        text = { Text("Manage geofences") },
+                        onClick = {
+                            menuExpanded = false
+                            onOpenGeofences()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Manage QR code") },
+                        onClick = {
+                            menuExpanded = false
+                            onOpenQrManagement()
+                        }
+                    )
                     DropdownMenuItem(
                         text = { Text("View attendance") },
                         onClick = {

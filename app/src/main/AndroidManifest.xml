@@ -1,6 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Module 10 — QR Code Scanning -->
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <!-- Both features marked NOT required so the app remains installable on
+         emulators / Chromebooks without a camera. Module 10 gracefully
+         disables the scanner UI and surfaces a banner when CAMERA is absent. -->
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera.autofocus"
+        android:required="false" />
+
+    <!-- Module 11 — WorkManager Auto-prompts -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Module 9 — GPS Geofencing -->
+    <!-- ACCESS_COARSE_LOCATION is required alongside FINE on Android 12+ so users can choose granularity. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Required on API 29+ for geofence triggers to fire while app is in
+         background. On API 28 and below this permission is implicitly granted by
+         ACCESS_FINE_LOCATION. Declared with maxSdkVersion not set so it surfaces
+         on all current minSdk 26 devices that need it. -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <!-- Required for BootReceiver. Protected broadcast. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <application
         android:name=".StudyTrackApp"
         android:allowBackup="true"
@@ -14,14 +42,60 @@
         tools:targetApi="31"
         xmlns:tools="http://schemas.android.com/tools">
 
+        <!-- WorkManagerInitializer opt-out: Hilt's HiltWorkerFactory must win
+             before the first worker fires. The default no-op factory is
+             disabled here so Configuration.Provider on StudyTrackApp takes over. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:theme="@style/Theme.StudyTrack.Splash">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <receiver
+            android:name=".data.geofence.GeofenceBroadcastReceiver"
+            android:exported="false"
+            android:enabled="true">
+            <intent-filter>
+                <action android:name="com.studytrack.india.ACTION_GEOFENCE_EVENT" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".data.geofence.BootReceiver"
+            android:exported="true"
+            android:enabled="true"
+            android:directBootAware="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

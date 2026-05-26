@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- QR bitmap share staging (Module 10) -->
+    <cache-path
+        name="qr_cache"
+        path="qr_cache/" />
+    <!-- Export staging (Module 16) — declared here for forward compat -->
+    <files-path
+        name="exports"
+        path="exports/" />
+    <!-- Backup staging (Module 17) — declared here for forward compat -->
+    <files-path
+        name="backups"
+        path="backups/" />
+</paths>

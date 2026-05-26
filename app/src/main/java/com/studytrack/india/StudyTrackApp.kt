@@ -1,14 +1,19 @@
 package com.studytrack.india
 
 import android.app.Application
+import android.util.Log
+import androidx.hilt.work.HiltWorkerFactory
+import androidx.work.Configuration
 import com.studytrack.india.core.debug.CrashReporter
 import com.studytrack.india.core.debug.LogRingBuffer
 import com.studytrack.india.core.debug.ProductionLoggingTree
 import com.studytrack.india.core.debug.RingBufferTree
 import com.studytrack.india.core.debug.StrictModeInitializer
+import com.studytrack.india.core.notification.NotificationHelper
 import com.studytrack.india.core.util.ApplicationScope
 import com.studytrack.india.core.util.IndianClock
 import com.studytrack.india.domain.usecase.geofence.RegisterAllGeofencesUseCase
+import com.studytrack.india.domain.usecase.prompt.ReconcileTodayPromptsUseCase
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -16,13 +21,23 @@ import timber.log.Timber
 import javax.inject.Inject
 
 @HiltAndroidApp
-class StudyTrackApp : Application() {
+class StudyTrackApp : Application(), Configuration.Provider {
 
     @Inject lateinit var crashReporter: CrashReporter
     @Inject lateinit var logRingBuffer: LogRingBuffer
     @Inject lateinit var indianClock: IndianClock
+    @Inject lateinit var workerFactory: HiltWorkerFactory
     @Inject lateinit var registerAllGeofences: RegisterAllGeofencesUseCase
+    @Inject lateinit var reconcileTodayPrompts: ReconcileTodayPromptsUseCase
+    @Inject lateinit var notificationHelper: NotificationHelper
+
     @Inject @ApplicationScope lateinit var appScope: CoroutineScope
+
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder()
+            .setWorkerFactory(workerFactory)
+            .setMinimumLoggingLevel(Log.INFO)
+            .build()
 
     override fun onCreate() {
         super.onCreate()
@@ -31,6 +46,8 @@ class StudyTrackApp : Application() {
         if (BuildConfig.DEBUG) {
             StrictModeInitializer.install()
         }
+
+        // Module 9 — Re-register geofences on every cold start.
         appScope.launch {
             try {
                 val r = registerAllGeofences()
@@ -39,6 +56,13 @@ class StudyTrackApp : Application() {
                 crashReporter.recordCrash(t, "StudyTrackApp.onCreate.registerAllGeofences")
             }
         }
+
+        // Module 11 — Ensure notification channels exist before first worker fires.
+        notificationHelper.ensureAllChannels()
+
+        // Module 11 — Reconcile today's prompts (idempotent, KEEP policy).
+        appScope.launch { reconcileTodayPrompts() }
+
         Timber.i("StudyTrackApp.onCreate complete (debug=${BuildConfig.DEBUG})")
     }
 

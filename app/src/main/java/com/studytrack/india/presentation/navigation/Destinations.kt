@@ -44,7 +44,16 @@ sealed class Destinations(val route: String) {
         fun build(subjectId: Long?, recordId: Long?): String =
             "attendance_record_edit?subjectId=${subjectId ?: -1L}&recordId=${recordId ?: -1L}"
     }
-    object QrScan              : Destinations("qr_scan")
+    object QrScanner           : Destinations("qr_scanner") {
+        fun route() = "qr_scanner"
+    }
+    object QrManager           : Destinations("qr_manager") {
+        fun route() = "qr_manager"
+    }
+    object QrView              : Destinations("qr_view/{subjectId}") {
+        fun route(subjectId: Long) = "qr_view/$subjectId"
+        const val ARG_SUBJECT_ID = "subjectId"
+    }
     object Logbook             : Destinations("logbook/{subjectId}") {
         fun build(subjectId: Long) = "logbook/$subjectId"
     }
@@ -52,4 +61,23 @@ sealed class Destinations(val route: String) {
         fun build(subjectId: Long) = "study_timer/$subjectId"
     }
     object Export              : Destinations("export")
+    object GeofenceList        : Destinations("geofence_list/{subjectId}") {
+        const val ARG_SUBJECT_ID = "subjectId"
+        fun build(subjectId: Long): String = "geofence_list/$subjectId"
+    }
+    object GeofenceEdit        : Destinations("geofence_edit/{subjectId}?geofenceId={geofenceId}") {
+        const val ARG_SUBJECT_ID = "subjectId"
+        const val ARG_GEOFENCE_ID = "geofenceId"
+        fun build(subjectId: Long, geofenceId: Long? = null): String {
+            val gid = geofenceId ?: 0L
+            return "geofence_edit/$subjectId?geofenceId=$gid"
+        }
+    }
+    object QuickMark           : Destinations("quick_mark/{slotId}/{date}") {
+        const val ARG_SLOT_ID = "slotId"
+        const val ARG_DATE = "date"
+
+        fun route(slotId: Long, date: java.time.LocalDate) =
+            "quick_mark/$slotId/$date"
+    }
 }

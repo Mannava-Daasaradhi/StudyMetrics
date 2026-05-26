@@ -128,6 +128,28 @@ val MIGRATION_6_7: Migration = object : Migration(6, 7) {
     }
 }
 
+val MIGRATION_7_8: Migration = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS subject_qr_codes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                subjectId INTEGER NOT NULL,
+                code TEXT NOT NULL,
+                rotatedAt INTEGER NOT NULL,
+                createdAt INTEGER NOT NULL,
+                FOREIGN KEY (subjectId)
+                    REFERENCES subjects(id)
+                    ON DELETE CASCADE
+                    ON UPDATE NO ACTION
+            )
+        """.trimIndent())
+        db.execSQL("""
+            CREATE UNIQUE INDEX IF NOT EXISTS index_subject_qr_codes_subjectId
+            ON subject_qr_codes (subjectId)
+        """.trimIndent())
+    }
+}
+
 val MIGRATION_5_6: Migration = object : Migration(5, 6) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL(

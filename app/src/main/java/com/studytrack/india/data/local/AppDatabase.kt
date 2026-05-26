@@ -12,6 +12,7 @@ import com.studytrack.india.data.local.dao.ClinicalPostingDao
 import com.studytrack.india.data.local.dao.GeofenceLocationDao
 import com.studytrack.india.data.local.dao.HolidayDao
 import com.studytrack.india.data.local.dao.SubjectDao
+import com.studytrack.india.data.local.dao.SubjectQrCodeDao
 import com.studytrack.india.data.local.entity.AcademicPeriodEntity
 import com.studytrack.india.data.local.entity.AppSettingsEntity
 import com.studytrack.india.data.local.entity.AttendanceRecordEntity
@@ -20,12 +21,14 @@ import com.studytrack.india.data.local.entity.ClinicalPostingEntity
 import com.studytrack.india.data.local.entity.GeofenceLocationEntity
 import com.studytrack.india.data.local.entity.HolidayEntity
 import com.studytrack.india.data.local.entity.SubjectEntity
+import com.studytrack.india.data.local.entity.SubjectQrCodeEntity
 import com.studytrack.india.data.local.migration.MIGRATION_1_2
 import com.studytrack.india.data.local.migration.MIGRATION_2_3
 import com.studytrack.india.data.local.migration.MIGRATION_3_4
 import com.studytrack.india.data.local.migration.MIGRATION_4_5
 import com.studytrack.india.data.local.migration.MIGRATION_5_6
 import com.studytrack.india.data.local.migration.MIGRATION_6_7
+import com.studytrack.india.data.local.migration.MIGRATION_7_8
 
 @Database(
     entities = [
@@ -36,7 +39,8 @@ import com.studytrack.india.data.local.migration.MIGRATION_6_7
         ClassSlotEntity::class,
         ClinicalPostingEntity::class,
         AttendanceRecordEntity::class,
-        GeofenceLocationEntity::class
+        GeofenceLocationEntity::class,
+        SubjectQrCodeEntity::class
     ],
     version = AppDatabase.VERSION,
     exportSchema = true
@@ -52,10 +56,11 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun clinicalPostingDao(): ClinicalPostingDao
     abstract fun attendanceRecordDao(): AttendanceRecordDao
     abstract fun geofenceLocationDao(): GeofenceLocationDao
+    abstract fun subjectQrCodeDao(): SubjectQrCodeDao
 
     companion object {
         const val NAME: String = "studytrack.db"
-        const val VERSION: Int = 7
+        const val VERSION: Int = 8
 
         val MIGRATIONS: Array<Migration> = arrayOf(
             MIGRATION_1_2,
@@ -63,7 +68,8 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_3_4,
             MIGRATION_4_5,
             MIGRATION_5_6,
-            MIGRATION_6_7
+            MIGRATION_6_7,
+            MIGRATION_7_8
         )
     }
 }

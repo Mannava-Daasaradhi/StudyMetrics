@@ -1,5 +1,7 @@
 package com.studytrack.india.presentation.settings
 
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -15,6 +17,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -22,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.studytrack.india.BuildConfig
 import com.studytrack.india.core.model.StudentProfile
 import com.studytrack.india.domain.model.AppSettings
+import com.studytrack.india.presentation.permissions.rememberNotificationPermissionState
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -34,6 +38,8 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val notifPermission = rememberNotificationPermissionState()
 
     Scaffold(
         topBar = {
@@ -89,6 +95,40 @@ fun SettingsScreen(
 
             Divider()
             SectionHeader("Notifications")
+            // Module 11 — permission-state-aware row
+            ListItem(
+                headlineContent = { Text("Notification permission") },
+                supportingContent = {
+                    Text(
+                        when {
+                            notifPermission.granted -> "Allowed"
+                            notifPermission.permanentlyDenied -> "Permission permanently denied"
+                            notifPermission.shouldShowRationale -> "Required for attendance prompts"
+                            else -> "Tap to allow attendance prompts"
+                        }
+                    )
+                },
+                trailingContent = {
+                    when {
+                        notifPermission.granted -> {
+                            TextButton(onClick = {
+                                val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                context.startActivity(intent)
+                            }) { Text("Manage") }
+                        }
+                        notifPermission.permanentlyDenied -> {
+                            TextButton(onClick = {
+                                val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                context.startActivity(intent)
+                            }) { Text("Open Settings") }
+                        }
+                        else -> Button(onClick = { notifPermission.request() }) { Text("Allow") }
+                    }
+                }
+            )
+            HorizontalDivider()
             SwitchRow("Class reminders (10 min before)", settings.notifyClassReminders) {
                 viewModel.onNotificationToggle(classReminders = it)
             }

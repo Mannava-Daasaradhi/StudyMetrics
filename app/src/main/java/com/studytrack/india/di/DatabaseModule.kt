@@ -11,6 +11,7 @@ import com.studytrack.india.data.local.dao.ClinicalPostingDao
 import com.studytrack.india.data.local.dao.GeofenceLocationDao
 import com.studytrack.india.data.local.dao.HolidayDao
 import com.studytrack.india.data.local.dao.SubjectDao
+import com.studytrack.india.data.local.dao.SubjectQrCodeDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -36,4 +37,5 @@ object DatabaseModule {
     @Provides fun provideClinicalPostingDao(db: AppDatabase): ClinicalPostingDao = db.clinicalPostingDao()
     @Provides fun provideAttendanceRecordDao(db: AppDatabase): AttendanceRecordDao = db.attendanceRecordDao()
     @Provides fun provideGeofenceLocationDao(db: AppDatabase): GeofenceLocationDao = db.geofenceLocationDao()
+    @Provides fun provideSubjectQrCodeDao(db: AppDatabase): SubjectQrCodeDao = db.subjectQrCodeDao()
 }
