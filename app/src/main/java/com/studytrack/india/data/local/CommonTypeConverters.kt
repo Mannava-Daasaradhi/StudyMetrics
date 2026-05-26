@@ -1,8 +1,11 @@
 package com.studytrack.india.data.local
 
 import androidx.room.TypeConverter
+import com.studytrack.india.core.model.AttendanceStatus
+import com.studytrack.india.core.model.MarkedSource
 import com.studytrack.india.core.model.MbbsPhase
 import com.studytrack.india.core.model.MedicalClassType
+import com.studytrack.india.core.model.SessionType
 import com.studytrack.india.core.model.StudentProfile
 import com.studytrack.india.core.model.SubjectType
 import java.time.DayOfWeek
@@ -34,9 +37,18 @@ class CommonTypeConverters {
     @TypeConverter fun mbbsPhaseToString(p: MbbsPhase?): String? = p?.name
     @TypeConverter fun stringToMbbsPhase(s: String?): MbbsPhase? = s?.let { MbbsPhase.valueOf(it) }
 
-    @TypeConverter fun subjectTypeToString(t: SubjectType?): String? = t?.name
+    @TypeConverter fun subjectTypeToString(p: SubjectType?): String? = p?.name
     @TypeConverter fun stringToSubjectType(s: String?): SubjectType? = s?.let { SubjectType.valueOf(it) }
 
-    @TypeConverter fun medicalClassTypeToString(t: MedicalClassType?): String? = t?.name
+    @TypeConverter fun medicalClassTypeToString(p: MedicalClassType?): String? = p?.name
     @TypeConverter fun stringToMedicalClassType(s: String?): MedicalClassType? = s?.let { MedicalClassType.valueOf(it) }
+
+    @TypeConverter fun sessionTypeToString(p: SessionType?): String? = p?.name
+    @TypeConverter fun stringToSessionType(s: String?): SessionType? = s?.let { SessionType.valueOf(it) }
+
+    @TypeConverter fun attendanceStatusToString(p: AttendanceStatus?): String? = p?.name
+    @TypeConverter fun stringToAttendanceStatus(s: String?): AttendanceStatus? = s?.let { AttendanceStatus.valueOf(it) }
+
+    @TypeConverter fun markedSourceToString(p: MarkedSource?): String? = p?.name
+    @TypeConverter fun stringToMarkedSource(s: String?): MarkedSource? = s?.let { MarkedSource.valueOf(it) }
 }

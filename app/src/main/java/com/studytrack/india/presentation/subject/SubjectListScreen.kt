@@ -60,6 +60,9 @@ fun SubjectListScreen(
     onBack: () -> Unit,
     onAddSubject: () -> Unit,
     onEditSubject: (Long) -> Unit,
+    onOpenSlots: (Long) -> Unit,
+    onOpenPostings: (Long) -> Unit,
+    onOpenAttendance: (Long) -> Unit,
     viewModel: SubjectListViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -173,7 +176,11 @@ fun SubjectListScreen(
                 items(state.subjects, key = { it.id }) { subject ->
                     SubjectCard(
                         subject = subject,
+                        showPostings = activePeriod?.isMedical == true,
                         onClick = { onEditSubject(subject.id) },
+                        onOpenSlots = { onOpenSlots(subject.id) },
+                        onOpenPostings = { onOpenPostings(subject.id) },
+                        onOpenAttendance = { onOpenAttendance(subject.id) },
                         onDelete = { subjectPendingDelete = subject }
                     )
                 }
@@ -187,8 +194,8 @@ fun SubjectListScreen(
             title = { Text("Delete subject?") },
             text = {
                 Text(
-                    "Deleting ${target.name} will also delete all attendance, slots, and " +
-                        "log entries linked to it. This cannot be undone."
+                    "Deleting ${target.name} will also delete all attendance records, slots, " +
+                        "postings, and log entries linked to it. This cannot be undone."
                 )
             },
             confirmButton = {
@@ -232,7 +239,11 @@ fun SubjectListScreen(
 @Composable
 private fun SubjectCard(
     subject: Subject,
+    showPostings: Boolean,
     onClick: () -> Unit,
+    onOpenSlots: () -> Unit,
+    onOpenPostings: () -> Unit,
+    onOpenAttendance: () -> Unit,
     onDelete: () -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
@@ -295,6 +306,29 @@ private fun SubjectCard(
                     Icon(Icons.Outlined.MoreVert, contentDescription = "More")
                 }
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Manage slots") },
+                        onClick = {
+                            menuExpanded = false
+                            onOpenSlots()
+                        }
+                    )
+                    if (showPostings) {
+                        DropdownMenuItem(
+                            text = { Text("Manage postings") },
+                            onClick = {
+                                menuExpanded = false
+                                onOpenPostings()
+                            }
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text("View attendance") },
+                        onClick = {
+                            menuExpanded = false
+                            onOpenAttendance()
+                        }
+                    )
                     DropdownMenuItem(
                         text = { Text("Delete") },
                         onClick = {

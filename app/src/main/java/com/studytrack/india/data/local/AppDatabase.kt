@@ -6,22 +6,33 @@ import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import com.studytrack.india.data.local.dao.AcademicPeriodDao
 import com.studytrack.india.data.local.dao.AppSettingsDao
+import com.studytrack.india.data.local.dao.AttendanceRecordDao
+import com.studytrack.india.data.local.dao.ClassSlotDao
+import com.studytrack.india.data.local.dao.ClinicalPostingDao
 import com.studytrack.india.data.local.dao.HolidayDao
 import com.studytrack.india.data.local.dao.SubjectDao
 import com.studytrack.india.data.local.entity.AcademicPeriodEntity
 import com.studytrack.india.data.local.entity.AppSettingsEntity
+import com.studytrack.india.data.local.entity.AttendanceRecordEntity
+import com.studytrack.india.data.local.entity.ClassSlotEntity
+import com.studytrack.india.data.local.entity.ClinicalPostingEntity
 import com.studytrack.india.data.local.entity.HolidayEntity
 import com.studytrack.india.data.local.entity.SubjectEntity
 import com.studytrack.india.data.local.migration.MIGRATION_1_2
 import com.studytrack.india.data.local.migration.MIGRATION_2_3
 import com.studytrack.india.data.local.migration.MIGRATION_3_4
+import com.studytrack.india.data.local.migration.MIGRATION_4_5
+import com.studytrack.india.data.local.migration.MIGRATION_5_6
 
 @Database(
     entities = [
         AppSettingsEntity::class,
         AcademicPeriodEntity::class,
         HolidayEntity::class,
-        SubjectEntity::class
+        SubjectEntity::class,
+        ClassSlotEntity::class,
+        ClinicalPostingEntity::class,
+        AttendanceRecordEntity::class
     ],
     version = AppDatabase.VERSION,
     exportSchema = true
@@ -33,11 +44,20 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun academicPeriodDao(): AcademicPeriodDao
     abstract fun holidayDao(): HolidayDao
     abstract fun subjectDao(): SubjectDao
+    abstract fun classSlotDao(): ClassSlotDao
+    abstract fun clinicalPostingDao(): ClinicalPostingDao
+    abstract fun attendanceRecordDao(): AttendanceRecordDao
 
     companion object {
         const val NAME: String = "studytrack.db"
-        const val VERSION: Int = 4
+        const val VERSION: Int = 6
 
-        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+        val MIGRATIONS: Array<Migration> = arrayOf(
+            MIGRATION_1_2,
+            MIGRATION_2_3,
+            MIGRATION_3_4,
+            MIGRATION_4_5,
+            MIGRATION_5_6
+        )
     }
 }

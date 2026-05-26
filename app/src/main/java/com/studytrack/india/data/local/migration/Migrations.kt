@@ -66,3 +66,73 @@ val MIGRATION_3_4: Migration = object : Migration(3, 4) {
         db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_subjects_academicPeriodId_code` ON `subjects` (`academicPeriodId`, `code`)")
     }
 }
+
+val MIGRATION_4_5: Migration = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `class_slots` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `subjectId` INTEGER NOT NULL,
+                `dayOfWeek` INTEGER NOT NULL,
+                `startTime` TEXT NOT NULL,
+                `endTime` TEXT NOT NULL,
+                `roomNumber` TEXT,
+                `sessionType` TEXT NOT NULL,
+                `createdAt` INTEGER NOT NULL,
+                FOREIGN KEY(`subjectId`) REFERENCES `subjects`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_class_slots_subjectId` ON `class_slots` (`subjectId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_class_slots_dayOfWeek` ON `class_slots` (`dayOfWeek`)")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_class_slots_subjectId_dayOfWeek_startTime` ON `class_slots` (`subjectId`, `dayOfWeek`, `startTime`)")
+
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `clinical_postings` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `subjectId` INTEGER NOT NULL,
+                `department` TEXT NOT NULL,
+                `postingStartDate` TEXT NOT NULL,
+                `postingEndDate` TEXT NOT NULL,
+                `minHours` INTEGER NOT NULL,
+                `createdAt` INTEGER NOT NULL,
+                FOREIGN KEY(`subjectId`) REFERENCES `subjects`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_clinical_postings_subjectId` ON `clinical_postings` (`subjectId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_clinical_postings_postingStartDate` ON `clinical_postings` (`postingStartDate`)")
+    }
+}
+
+val MIGRATION_5_6: Migration = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `attendance_records` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `subjectId` INTEGER NOT NULL,
+                `date` TEXT NOT NULL,
+                `slotId` INTEGER,
+                `postingId` INTEGER,
+                `status` TEXT NOT NULL,
+                `hoursAttended` INTEGER,
+                `markedAt` INTEGER NOT NULL,
+                `markedSource` TEXT NOT NULL,
+                `notes` TEXT,
+                `createdAt` INTEGER NOT NULL,
+                FOREIGN KEY(`subjectId`) REFERENCES `subjects`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                FOREIGN KEY(`slotId`) REFERENCES `class_slots`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL,
+                FOREIGN KEY(`postingId`) REFERENCES `clinical_postings`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_attendance_records_subjectId` ON `attendance_records` (`subjectId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_attendance_records_date` ON `attendance_records` (`date`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_attendance_records_slotId` ON `attendance_records` (`slotId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_attendance_records_postingId` ON `attendance_records` (`postingId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_attendance_records_subjectId_date` ON `attendance_records` (`subjectId`, `date`)")
+    }
+}

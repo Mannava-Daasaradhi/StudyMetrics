@@ -6,6 +6,10 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import com.studytrack.india.presentation.attendance.AttendanceDetailScreen
+import com.studytrack.india.presentation.attendance.AttendanceRecordEditScreen
+import com.studytrack.india.presentation.attendance.AttendanceRecordEditViewModel
+import com.studytrack.india.presentation.attendance.AttendanceSummaryScreen
 import com.studytrack.india.presentation.debug.DevMenuScreen
 import com.studytrack.india.presentation.holiday.HolidayEditScreen
 import com.studytrack.india.presentation.holiday.HolidayEditViewModel
@@ -15,7 +19,15 @@ import com.studytrack.india.presentation.onboarding.ProfileSelectionScreen
 import com.studytrack.india.presentation.period.PeriodEditScreen
 import com.studytrack.india.presentation.period.PeriodEditViewModel
 import com.studytrack.india.presentation.period.PeriodListScreen
+import com.studytrack.india.presentation.posting.PostingEditScreen
+import com.studytrack.india.presentation.posting.PostingEditViewModel
+import com.studytrack.india.presentation.posting.PostingListScreen
+import com.studytrack.india.presentation.posting.PostingListViewModel
 import com.studytrack.india.presentation.settings.SettingsScreen
+import com.studytrack.india.presentation.slot.SlotEditScreen
+import com.studytrack.india.presentation.slot.SlotEditViewModel
+import com.studytrack.india.presentation.slot.SlotListScreen
+import com.studytrack.india.presentation.slot.SlotListViewModel
 import com.studytrack.india.presentation.subject.SubjectEditScreen
 import com.studytrack.india.presentation.subject.SubjectEditViewModel
 import com.studytrack.india.presentation.subject.SubjectListScreen
@@ -35,7 +47,8 @@ fun AppNavHost(navController: NavHostController, startDestination: String) {
         composable(Destinations.Home.route) {
             HomeStubScreen(
                 onOpenSettings = { navController.navigate(Destinations.Settings.route) },
-                onOpenSubjects = { navController.navigate(Destinations.SubjectList.route) }
+                onOpenSubjects = { navController.navigate(Destinations.SubjectList.route) },
+                onOpenAttendance = { navController.navigate(Destinations.AttendanceSummary.route) }
             )
         }
 
@@ -98,7 +111,55 @@ fun AppNavHost(navController: NavHostController, startDestination: String) {
             SubjectListScreen(
                 onBack = { navController.popBackStack() },
                 onAddSubject = { navController.navigate(Destinations.SubjectEdit.build(null)) },
-                onEditSubject = { id -> navController.navigate(Destinations.SubjectEdit.build(id)) }
+                onEditSubject = { id -> navController.navigate(Destinations.SubjectEdit.build(id)) },
+                onOpenSlots = { id -> navController.navigate(Destinations.SlotList.build(id)) },
+                onOpenPostings = { id -> navController.navigate(Destinations.PostingList.build(id)) },
+                onOpenAttendance = { id -> navController.navigate(Destinations.AttendanceDetail.build(id)) }
+            )
+        }
+
+        composable(Destinations.AttendanceSummary.route) {
+            AttendanceSummaryScreen(
+                onBack = { navController.popBackStack() },
+                onAddRecord = {
+                    navController.navigate(Destinations.AttendanceRecordEdit.build(null, null))
+                },
+                onOpenSubject = { id ->
+                    navController.navigate(Destinations.AttendanceDetail.build(id))
+                }
+            )
+        }
+
+        composable(
+            route = Destinations.AttendanceDetail.route,
+            arguments = listOf(navArgument("subjectId") { type = NavType.LongType })
+        ) { backStackEntry ->
+            val subjectId = backStackEntry.arguments?.getLong("subjectId") ?: -1L
+            AttendanceDetailScreen(
+                onBack = { navController.popBackStack() },
+                onAddRecord = {
+                    navController.navigate(Destinations.AttendanceRecordEdit.build(subjectId, null))
+                },
+                onEditRecord = { recordId ->
+                    navController.navigate(Destinations.AttendanceRecordEdit.build(subjectId, recordId))
+                }
+            )
+        }
+
+        composable(
+            route = Destinations.AttendanceRecordEdit.route,
+            arguments = listOf(
+                navArgument(AttendanceRecordEditViewModel.ARG_SUBJECT_ID) {
+                    type = NavType.LongType; defaultValue = AttendanceRecordEditViewModel.NEW_RECORD_SENTINEL
+                },
+                navArgument(AttendanceRecordEditViewModel.ARG_RECORD_ID) {
+                    type = NavType.LongType; defaultValue = AttendanceRecordEditViewModel.NEW_RECORD_SENTINEL
+                }
+            )
+        ) {
+            AttendanceRecordEditScreen(
+                onBack = { navController.popBackStack() },
+                onSaved = { navController.popBackStack() }
             )
         }
 
@@ -110,6 +171,70 @@ fun AppNavHost(navController: NavHostController, startDestination: String) {
             })
         ) {
             SubjectEditScreen(
+                onBack = { navController.popBackStack() },
+                onSaved = { navController.popBackStack() }
+            )
+        }
+
+        composable(
+            route = Destinations.SlotList.route,
+            arguments = listOf(navArgument(SlotListViewModel.ARG_SUBJECT_ID) {
+                type = NavType.LongType
+            })
+        ) { backStackEntry ->
+            val subjectId = backStackEntry.arguments?.getLong(SlotListViewModel.ARG_SUBJECT_ID) ?: -1L
+            SlotListScreen(
+                onBack = { navController.popBackStack() },
+                onAddSlot = { navController.navigate(Destinations.SlotEdit.build(subjectId, null)) },
+                onEditSlot = { slotId ->
+                    navController.navigate(Destinations.SlotEdit.build(subjectId, slotId))
+                }
+            )
+        }
+
+        composable(
+            route = Destinations.SlotEdit.route,
+            arguments = listOf(
+                navArgument(SlotEditViewModel.ARG_SUBJECT_ID) { type = NavType.LongType },
+                navArgument(SlotEditViewModel.ARG_SLOT_ID) {
+                    type = NavType.LongType
+                    defaultValue = SlotEditViewModel.NEW_SLOT_SENTINEL
+                }
+            )
+        ) {
+            SlotEditScreen(
+                onBack = { navController.popBackStack() },
+                onSaved = { navController.popBackStack() }
+            )
+        }
+
+        composable(
+            route = Destinations.PostingList.route,
+            arguments = listOf(navArgument(PostingListViewModel.ARG_SUBJECT_ID) {
+                type = NavType.LongType
+            })
+        ) { backStackEntry ->
+            val subjectId = backStackEntry.arguments?.getLong(PostingListViewModel.ARG_SUBJECT_ID) ?: -1L
+            PostingListScreen(
+                onBack = { navController.popBackStack() },
+                onAddPosting = { navController.navigate(Destinations.PostingEdit.build(subjectId, null)) },
+                onEditPosting = { postingId ->
+                    navController.navigate(Destinations.PostingEdit.build(subjectId, postingId))
+                }
+            )
+        }
+
+        composable(
+            route = Destinations.PostingEdit.route,
+            arguments = listOf(
+                navArgument(PostingEditViewModel.ARG_SUBJECT_ID) { type = NavType.LongType },
+                navArgument(PostingEditViewModel.ARG_POSTING_ID) {
+                    type = NavType.LongType
+                    defaultValue = PostingEditViewModel.NEW_POSTING_SENTINEL
+                }
+            )
+        ) {
+            PostingEditScreen(
                 onBack = { navController.popBackStack() },
                 onSaved = { navController.popBackStack() }
             )

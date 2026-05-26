@@ -24,6 +24,26 @@ sealed class Destinations(val route: String) {
     object SlotList            : Destinations("slot_list/{subjectId}") {
         fun build(subjectId: Long) = "slot_list/$subjectId"
     }
+    object SlotEdit            : Destinations("slot_edit/{subjectId}?slotId={slotId}") {
+        fun build(subjectId: Long, slotId: Long?) =
+            if (slotId == null) "slot_edit/$subjectId?slotId=-1" else "slot_edit/$subjectId?slotId=$slotId"
+    }
+    object PostingList         : Destinations("posting_list/{subjectId}") {
+        fun build(subjectId: Long) = "posting_list/$subjectId"
+    }
+    object PostingEdit         : Destinations("posting_edit/{subjectId}?postingId={postingId}") {
+        fun build(subjectId: Long, postingId: Long?) =
+            if (postingId == null) "posting_edit/$subjectId?postingId=-1"
+            else "posting_edit/$subjectId?postingId=$postingId"
+    }
+    object AttendanceSummary   : Destinations("attendance_summary")
+    object AttendanceDetail    : Destinations("attendance_detail/{subjectId}") {
+        fun build(subjectId: Long): String = "attendance_detail/$subjectId"
+    }
+    object AttendanceRecordEdit : Destinations("attendance_record_edit?subjectId={subjectId}&recordId={recordId}") {
+        fun build(subjectId: Long?, recordId: Long?): String =
+            "attendance_record_edit?subjectId=${subjectId ?: -1L}&recordId=${recordId ?: -1L}"
+    }
     object QrScan              : Destinations("qr_scan")
     object Logbook             : Destinations("logbook/{subjectId}") {
         fun build(subjectId: Long) = "logbook/$subjectId"

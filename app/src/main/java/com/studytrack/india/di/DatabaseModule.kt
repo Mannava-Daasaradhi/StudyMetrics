@@ -5,6 +5,9 @@ import androidx.room.Room
 import com.studytrack.india.data.local.AppDatabase
 import com.studytrack.india.data.local.dao.AcademicPeriodDao
 import com.studytrack.india.data.local.dao.AppSettingsDao
+import com.studytrack.india.data.local.dao.AttendanceRecordDao
+import com.studytrack.india.data.local.dao.ClassSlotDao
+import com.studytrack.india.data.local.dao.ClinicalPostingDao
 import com.studytrack.india.data.local.dao.HolidayDao
 import com.studytrack.india.data.local.dao.SubjectDao
 import dagger.Module
@@ -28,4 +31,7 @@ object DatabaseModule {
     @Provides fun provideAcademicPeriodDao(db: AppDatabase): AcademicPeriodDao = db.academicPeriodDao()
     @Provides fun provideHolidayDao(db: AppDatabase): HolidayDao = db.holidayDao()
     @Provides fun provideSubjectDao(db: AppDatabase): SubjectDao = db.subjectDao()
+    @Provides fun provideClassSlotDao(db: AppDatabase): ClassSlotDao = db.classSlotDao()
+    @Provides fun provideClinicalPostingDao(db: AppDatabase): ClinicalPostingDao = db.clinicalPostingDao()
+    @Provides fun provideAttendanceRecordDao(db: AppDatabase): AttendanceRecordDao = db.attendanceRecordDao()
 }

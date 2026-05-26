@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Settings
@@ -37,6 +38,7 @@ import com.studytrack.india.core.util.IstFormatters
 fun HomeStubScreen(
     onOpenSettings: () -> Unit,
     onOpenSubjects: () -> Unit,
+    onOpenAttendance: () -> Unit,
     viewModel: HomeStubViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -133,6 +135,24 @@ fun HomeStubScreen(
                     },
                     leadingContent = {
                         Icon(Icons.Outlined.MenuBook, contentDescription = null)
+                    },
+                    trailingContent = {
+                        Icon(Icons.Outlined.ChevronRight, contentDescription = null)
+                    }
+                )
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            Card(
+                onClick = onOpenAttendance,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                ListItem(
+                    headlineContent = { Text("Attendance") },
+                    supportingContent = { Text("View % per subject and pillar") },
+                    leadingContent = {
+                        Icon(Icons.Outlined.BarChart, contentDescription = null)
                     },
                     trailingContent = {
                         Icon(Icons.Outlined.ChevronRight, contentDescription = null)
