@@ -13,7 +13,12 @@ import com.studytrack.india.core.notification.NotificationHelper
 import com.studytrack.india.core.util.ApplicationScope
 import com.studytrack.india.core.util.IndianClock
 import com.studytrack.india.domain.usecase.geofence.RegisterAllGeofencesUseCase
+import com.studytrack.india.domain.usecase.notification.ReconcileClassRemindersUseCase
+import com.studytrack.india.domain.usecase.notification.ReconcileIaCountdownsUseCase
+import com.studytrack.india.domain.usecase.notification.ScheduleClinicalPostingReminderUseCase
+import com.studytrack.india.domain.usecase.notification.ScheduleDailyAttendanceAlertUseCase
 import com.studytrack.india.domain.usecase.prompt.ReconcileTodayPromptsUseCase
+import com.studytrack.india.domain.usecase.study.ReconcileActiveSessionUseCase
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -29,6 +34,11 @@ class StudyTrackApp : Application(), Configuration.Provider {
     @Inject lateinit var workerFactory: HiltWorkerFactory
     @Inject lateinit var registerAllGeofences: RegisterAllGeofencesUseCase
     @Inject lateinit var reconcileTodayPrompts: ReconcileTodayPromptsUseCase
+    @Inject lateinit var reconcileActiveSession: ReconcileActiveSessionUseCase
+    @Inject lateinit var reconcileClassReminders: ReconcileClassRemindersUseCase
+    @Inject lateinit var scheduleDailyAlert: ScheduleDailyAttendanceAlertUseCase
+    @Inject lateinit var scheduleClinical: ScheduleClinicalPostingReminderUseCase
+    @Inject lateinit var reconcileIaCountdowns: ReconcileIaCountdownsUseCase
     @Inject lateinit var notificationHelper: NotificationHelper
 
     @Inject @ApplicationScope lateinit var appScope: CoroutineScope
@@ -60,8 +70,27 @@ class StudyTrackApp : Application(), Configuration.Provider {
         // Module 11 — Ensure notification channels exist before first worker fires.
         notificationHelper.ensureAllChannels()
 
-        // Module 11 — Reconcile today's prompts (idempotent, KEEP policy).
-        appScope.launch { reconcileTodayPrompts() }
+        // Modules 11 → 13 → 14 reconcile chain (serial, each step idempotent).
+        appScope.launch {
+            try { reconcileTodayPrompts() } catch (t: Throwable) {
+                crashReporter.recordCrash(t, "StudyTrackApp.reconcileTodayPrompts")
+            }
+            try { reconcileActiveSession() } catch (t: Throwable) {
+                crashReporter.recordCrash(t, "StudyTrackApp.reconcileActiveSession")
+            }
+            try { reconcileClassReminders() } catch (t: Throwable) {
+                crashReporter.recordCrash(t, "StudyTrackApp.reconcileClassReminders")
+            }
+            try { scheduleDailyAlert() } catch (t: Throwable) {
+                crashReporter.recordCrash(t, "StudyTrackApp.scheduleDailyAlert")
+            }
+            try { scheduleClinical() } catch (t: Throwable) {
+                crashReporter.recordCrash(t, "StudyTrackApp.scheduleClinical")
+            }
+            try { reconcileIaCountdowns() } catch (t: Throwable) {
+                crashReporter.recordCrash(t, "StudyTrackApp.reconcileIaCountdowns")
+            }
+        }
 
         Timber.i("StudyTrackApp.onCreate complete (debug=${BuildConfig.DEBUG})")
     }

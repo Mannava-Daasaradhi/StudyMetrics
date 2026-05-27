@@ -11,6 +11,8 @@ import com.studytrack.india.data.local.dao.ClinicalPostingDao
 import com.studytrack.india.data.local.dao.GeofenceLocationDao
 import com.studytrack.india.data.local.dao.HolidayDao
 import com.studytrack.india.data.local.dao.SubjectDao
+import com.studytrack.india.data.local.dao.LogbookEntryDao
+import com.studytrack.india.data.local.dao.StudySessionDao
 import com.studytrack.india.data.local.dao.SubjectQrCodeDao
 import dagger.Module
 import dagger.Provides
@@ -38,4 +40,6 @@ object DatabaseModule {
     @Provides fun provideAttendanceRecordDao(db: AppDatabase): AttendanceRecordDao = db.attendanceRecordDao()
     @Provides fun provideGeofenceLocationDao(db: AppDatabase): GeofenceLocationDao = db.geofenceLocationDao()
     @Provides fun provideSubjectQrCodeDao(db: AppDatabase): SubjectQrCodeDao = db.subjectQrCodeDao()
+    @Provides @Singleton fun provideLogbookEntryDao(db: AppDatabase): LogbookEntryDao = db.logbookEntryDao()
+    @Provides @Singleton fun provideStudySessionDao(db: AppDatabase): StudySessionDao = db.studySessionDao()
 }

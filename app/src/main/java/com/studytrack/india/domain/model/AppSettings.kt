@@ -14,8 +14,16 @@ data class AppSettings(
     val notifyIaReminders: Boolean,
     val activeAcademicPeriodId: Long,
     val hasSeededHolidays: Boolean,
-    val hasDismissedBatteryPrompt: Boolean
+    val hasDismissedBatteryPrompt: Boolean,
+
+    // Module 14 — retroactive toggle for Module 11's ATTENDANCE_PROMPT channel
+    val attendancePromptEnabled: Boolean = true
 ) {
+    // Aliases for Module 14 use-case naming conventions
+    val classReminderEnabled: Boolean get() = notifyClassReminders
+    val dailyAttendanceAlertEnabled: Boolean get() = notifyAttendanceAlerts
+    val clinicalPostingReminderEnabled: Boolean get() = notifyClinicalReminders
+    val iaCountdownEnabled: Boolean get() = notifyIaReminders
     companion object {
         const val DEFAULT_ATTENDANCE_THRESHOLD: Float = 75f
         const val DEFAULT_MAX_CONDONATION_PERCENT: Float = 10f
@@ -42,7 +50,8 @@ data class AppSettings(
             notifyIaReminders = true,
             activeAcademicPeriodId = NO_ACTIVE_PERIOD_ID,
             hasSeededHolidays = false,
-            hasDismissedBatteryPrompt = false
+            hasDismissedBatteryPrompt = false,
+            attendancePromptEnabled = true
         )
     }
 }

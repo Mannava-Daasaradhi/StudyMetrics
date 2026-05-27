@@ -80,4 +80,60 @@ sealed class Destinations(val route: String) {
         fun route(slotId: Long, date: java.time.LocalDate) =
             "quick_mark/$slotId/$date"
     }
+
+    // Module 12 — Logbook routes (plain objects; not sealed subclasses)
+    object LogbookList {
+        const val ARG_SUBJECT_ID = "subjectId"
+        const val ROUTE = "logbook_list?subjectId={subjectId}"
+        fun route(subjectId: Long = -1L): String = "logbook_list?subjectId=$subjectId"
+    }
+
+    object LogbookEdit {
+        const val ARG_SUBJECT_ID = "subjectId"
+        const val ARG_ENTRY_ID = "entryId"
+        const val ROUTE = "logbook_edit/{subjectId}?entryId={entryId}"
+        fun route(subjectId: Long, entryId: Long? = null): String {
+            val base = "logbook_edit/$subjectId"
+            return if (entryId == null) base else "$base?entryId=$entryId"
+        }
+    }
+
+    object LogbookDetail {
+        const val ARG_ENTRY_ID = "entryId"
+        const val ROUTE = "logbook_detail/{entryId}"
+        fun route(entryId: Long): String = "logbook_detail/$entryId"
+    }
+
+    object LogbookPhotoViewer {
+        const val ARG_PATH = "path"
+        const val ROUTE = "logbook_photo_viewer?path={path}"
+        fun route(absolutePath: String): String {
+            val encoded = android.net.Uri.encode(absolutePath)
+            return "logbook_photo_viewer?path=$encoded"
+        }
+    }
+
+    // Module 13 — Study Session Timer routes
+    object StudySession {
+        const val ARG_SUBJECT_ID = "subjectId"
+        const val ROUTE = "study_session?subjectId={subjectId}"
+        fun route(subjectId: Long = -1L): String = "study_session?subjectId=$subjectId"
+    }
+
+    object StudyHistory {
+        const val ROUTE = "study_history"
+        fun route(): String = ROUTE
+    }
+
+    object StudySessionDetail {
+        const val ARG_ID = "id"
+        const val ROUTE = "study_session_detail/{id}"
+        fun route(id: Long): String = "study_session_detail/$id"
+    }
+
+    // Module 14 — Notifications settings sub-screen
+    object NotificationsSettings {
+        const val ROUTE = "notifications_settings"
+        fun route(): String = ROUTE
+    }
 }

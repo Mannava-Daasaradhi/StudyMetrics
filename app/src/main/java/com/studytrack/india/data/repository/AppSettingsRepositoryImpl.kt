@@ -54,6 +54,21 @@ class AppSettingsRepositoryImpl @Inject constructor(
 
     override suspend fun dismissBatteryPrompt() = dao.updateBatteryPromptDismissed(true)
 
+    override suspend fun setAttendancePromptEnabled(enabled: Boolean) =
+        dao.updateAttendancePromptEnabled(enabled)
+
+    override suspend fun setClassReminderEnabled(enabled: Boolean) =
+        dao.updateClassReminderEnabled(enabled)
+
+    override suspend fun setDailyAttendanceAlertEnabled(enabled: Boolean) =
+        dao.updateDailyAttendanceAlertEnabled(enabled)
+
+    override suspend fun setClinicalPostingReminderEnabled(enabled: Boolean) =
+        dao.updateClinicalPostingReminderEnabled(enabled)
+
+    override suspend fun setIaCountdownEnabled(enabled: Boolean) =
+        dao.updateIaCountdownEnabled(enabled)
+
     private fun AppSettingsEntity.toDomain(): AppSettings = AppSettings(
         studentProfile = studentProfile,
         studentName = studentName,
@@ -66,7 +81,8 @@ class AppSettingsRepositoryImpl @Inject constructor(
         notifyIaReminders = notifyIaReminders,
         activeAcademicPeriodId = activeAcademicPeriodId,
         hasSeededHolidays = hasSeededHolidays,
-        hasDismissedBatteryPrompt = hasDismissedBatteryPrompt
+        hasDismissedBatteryPrompt = hasDismissedBatteryPrompt,
+        attendancePromptEnabled = attendancePromptEnabled
     )
 
     private fun AppSettings.toEntity(): AppSettingsEntity = AppSettingsEntity(
@@ -82,6 +98,7 @@ class AppSettingsRepositoryImpl @Inject constructor(
         notifyIaReminders = notifyIaReminders,
         activeAcademicPeriodId = activeAcademicPeriodId,
         hasSeededHolidays = hasSeededHolidays,
-        hasDismissedBatteryPrompt = hasDismissedBatteryPrompt
+        hasDismissedBatteryPrompt = hasDismissedBatteryPrompt,
+        attendancePromptEnabled = attendancePromptEnabled
     )
 }

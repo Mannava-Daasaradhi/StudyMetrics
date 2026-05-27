@@ -18,7 +18,10 @@ data class AppSettingsEntity(
     val notifyIaReminders: Boolean,
     val activeAcademicPeriodId: Long,
     val hasSeededHolidays: Boolean,
-    val hasDismissedBatteryPrompt: Boolean
+    val hasDismissedBatteryPrompt: Boolean,
+
+    // Module 14 — per-channel master toggle (retroactive for Module 11's ATTENDANCE_PROMPT)
+    val attendancePromptEnabled: Boolean = true
 ) {
     companion object {
         const val SINGLETON_ID: Int = 1

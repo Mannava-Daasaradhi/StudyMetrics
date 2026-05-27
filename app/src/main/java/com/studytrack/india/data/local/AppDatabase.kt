@@ -11,6 +11,7 @@ import com.studytrack.india.data.local.dao.ClassSlotDao
 import com.studytrack.india.data.local.dao.ClinicalPostingDao
 import com.studytrack.india.data.local.dao.GeofenceLocationDao
 import com.studytrack.india.data.local.dao.HolidayDao
+import com.studytrack.india.data.local.dao.LogbookEntryDao
 import com.studytrack.india.data.local.dao.SubjectDao
 import com.studytrack.india.data.local.dao.SubjectQrCodeDao
 import com.studytrack.india.data.local.entity.AcademicPeriodEntity
@@ -20,6 +21,7 @@ import com.studytrack.india.data.local.entity.ClassSlotEntity
 import com.studytrack.india.data.local.entity.ClinicalPostingEntity
 import com.studytrack.india.data.local.entity.GeofenceLocationEntity
 import com.studytrack.india.data.local.entity.HolidayEntity
+import com.studytrack.india.data.local.entity.LogbookEntryEntity
 import com.studytrack.india.data.local.entity.SubjectEntity
 import com.studytrack.india.data.local.entity.SubjectQrCodeEntity
 import com.studytrack.india.data.local.migration.MIGRATION_1_2
@@ -29,6 +31,11 @@ import com.studytrack.india.data.local.migration.MIGRATION_4_5
 import com.studytrack.india.data.local.migration.MIGRATION_5_6
 import com.studytrack.india.data.local.migration.MIGRATION_6_7
 import com.studytrack.india.data.local.migration.MIGRATION_7_8
+import com.studytrack.india.data.local.dao.StudySessionDao
+import com.studytrack.india.data.local.entity.StudySessionEntity
+import com.studytrack.india.data.local.migration.MIGRATION_8_9
+import com.studytrack.india.data.local.migration.MIGRATION_9_10
+import com.studytrack.india.data.local.migration.MIGRATION_10_11
 
 @Database(
     entities = [
@@ -40,7 +47,9 @@ import com.studytrack.india.data.local.migration.MIGRATION_7_8
         ClinicalPostingEntity::class,
         AttendanceRecordEntity::class,
         GeofenceLocationEntity::class,
-        SubjectQrCodeEntity::class
+        SubjectQrCodeEntity::class,
+        LogbookEntryEntity::class,
+        StudySessionEntity::class
     ],
     version = AppDatabase.VERSION,
     exportSchema = true
@@ -57,10 +66,12 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun attendanceRecordDao(): AttendanceRecordDao
     abstract fun geofenceLocationDao(): GeofenceLocationDao
     abstract fun subjectQrCodeDao(): SubjectQrCodeDao
+    abstract fun logbookEntryDao(): LogbookEntryDao
+    abstract fun studySessionDao(): StudySessionDao
 
     companion object {
         const val NAME: String = "studytrack.db"
-        const val VERSION: Int = 8
+        const val VERSION: Int = 11
 
         val MIGRATIONS: Array<Migration> = arrayOf(
             MIGRATION_1_2,
@@ -69,7 +80,10 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_4_5,
             MIGRATION_5_6,
             MIGRATION_6_7,
-            MIGRATION_7_8
+            MIGRATION_7_8,
+            MIGRATION_8_9,
+            MIGRATION_9_10,
+            MIGRATION_10_11
         )
     }
 }

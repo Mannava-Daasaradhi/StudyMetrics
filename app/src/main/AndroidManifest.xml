@@ -17,6 +17,10 @@
     <!-- Module 11 — WorkManager Auto-prompts -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Module 13 — Study Session Timer foreground service (API 34 mandate) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+
     <!-- Module 9 — GPS Geofencing -->
     <!-- ACCESS_COARSE_LOCATION is required alongside FINE on Android 12+ so users can choose granularity. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
@@ -76,6 +80,12 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <!-- Module 13 — Study Session Timer foreground service -->
+        <service
+            android:name=".data.session.StudySessionService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <receiver
             android:name=".data.geofence.GeofenceBroadcastReceiver"

@@ -2,6 +2,8 @@ package com.studytrack.india.data.local
 
 import androidx.room.TypeConverter
 import com.studytrack.india.core.model.AttendanceStatus
+import com.studytrack.india.core.model.CaseType
+import com.studytrack.india.core.model.LogEntryType
 import com.studytrack.india.core.model.MarkedSource
 import com.studytrack.india.core.model.MbbsPhase
 import com.studytrack.india.core.model.MedicalClassType
@@ -51,4 +53,10 @@ class CommonTypeConverters {
 
     @TypeConverter fun markedSourceToString(p: MarkedSource?): String? = p?.name
     @TypeConverter fun stringToMarkedSource(s: String?): MarkedSource? = s?.let { MarkedSource.valueOf(it) }
+
+    @TypeConverter fun caseTypeToString(value: CaseType?): String? = value?.name
+    @TypeConverter fun stringToCaseType(value: String?): CaseType? = value?.let { CaseType.valueOf(it) }
+
+    @TypeConverter fun logEntryTypeToString(value: LogEntryType?): String? = value?.name
+    @TypeConverter fun stringToLogEntryType(value: String?): LogEntryType? = value?.let { LogEntryType.valueOf(it) }
 }

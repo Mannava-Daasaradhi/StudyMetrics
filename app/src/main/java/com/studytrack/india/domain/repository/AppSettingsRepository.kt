@@ -23,4 +23,11 @@ interface AppSettingsRepository {
     suspend fun updateActivePeriodId(periodId: Long)
     suspend fun markHolidaysSeeded()
     suspend fun dismissBatteryPrompt()
+
+    // Module 14 — per-channel master toggle setters
+    suspend fun setAttendancePromptEnabled(enabled: Boolean)
+    suspend fun setClassReminderEnabled(enabled: Boolean)
+    suspend fun setDailyAttendanceAlertEnabled(enabled: Boolean)
+    suspend fun setClinicalPostingReminderEnabled(enabled: Boolean)
+    suspend fun setIaCountdownEnabled(enabled: Boolean)
 }

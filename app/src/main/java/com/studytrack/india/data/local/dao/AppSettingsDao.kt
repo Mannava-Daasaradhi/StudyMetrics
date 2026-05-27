@@ -57,6 +57,22 @@ interface AppSettingsDao {
     @Query("UPDATE app_settings SET hasDismissedBatteryPrompt = :dismissed WHERE id = 1")
     suspend fun updateBatteryPromptDismissed(dismissed: Boolean)
 
+    // Module 14 — individual per-channel toggle setters
+    @Query("UPDATE app_settings SET attendancePromptEnabled = :enabled WHERE id = 1")
+    suspend fun updateAttendancePromptEnabled(enabled: Boolean)
+
+    @Query("UPDATE app_settings SET notifyClassReminders = :enabled WHERE id = 1")
+    suspend fun updateClassReminderEnabled(enabled: Boolean)
+
+    @Query("UPDATE app_settings SET notifyAttendanceAlerts = :enabled WHERE id = 1")
+    suspend fun updateDailyAttendanceAlertEnabled(enabled: Boolean)
+
+    @Query("UPDATE app_settings SET notifyClinicalReminders = :enabled WHERE id = 1")
+    suspend fun updateClinicalPostingReminderEnabled(enabled: Boolean)
+
+    @Query("UPDATE app_settings SET notifyIaReminders = :enabled WHERE id = 1")
+    suspend fun updateIaCountdownEnabled(enabled: Boolean)
+
     @Query("DELETE FROM app_settings")
     suspend fun deleteAll()
 }

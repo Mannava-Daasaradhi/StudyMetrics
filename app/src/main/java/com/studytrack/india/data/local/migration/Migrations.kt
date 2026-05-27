@@ -150,6 +150,68 @@ val MIGRATION_7_8: Migration = object : Migration(7, 8) {
     }
 }
 
+val MIGRATION_8_9: Migration = object : Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `logbook_entries` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `subjectId` INTEGER NOT NULL,
+                `date` TEXT NOT NULL,
+                `logEntryType` TEXT NOT NULL,
+                `caseType` TEXT NOT NULL,
+                `patientInitials` TEXT NOT NULL,
+                `diagnosis` TEXT NOT NULL,
+                `procedureName` TEXT NOT NULL,
+                `caseNotes` TEXT NOT NULL,
+                `facultyName` TEXT NOT NULL,
+                `photoUri` TEXT,
+                `createdAt` INTEGER NOT NULL,
+                `updatedAt` INTEGER NOT NULL,
+                FOREIGN KEY(`subjectId`) REFERENCES `subjects`(`id`)
+                    ON UPDATE NO ACTION ON DELETE CASCADE
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_logbook_entries_subjectId` " +
+                    "ON `logbook_entries` (`subjectId`)"
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_logbook_entries_subjectId_date` " +
+                    "ON `logbook_entries` (`subjectId`, `date`)"
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_logbook_entries_date` " +
+                    "ON `logbook_entries` (`date`)"
+        )
+    }
+}
+
+val MIGRATION_9_10: Migration = object : Migration(9, 10) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `study_sessions` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `subjectId` INTEGER,
+                `startTimeMs` INTEGER NOT NULL,
+                `endTimeMs` INTEGER,
+                `pauseAccumulatedMs` INTEGER NOT NULL,
+                `notes` TEXT NOT NULL,
+                `createdAt` INTEGER NOT NULL,
+                `updatedAt` INTEGER NOT NULL,
+                FOREIGN KEY(`subjectId`) REFERENCES `subjects`(`id`)
+                    ON UPDATE NO ACTION ON DELETE SET NULL
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_study_sessions_subjectId` ON `study_sessions` (`subjectId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_study_sessions_startTimeMs` ON `study_sessions` (`startTimeMs`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_study_sessions_endTimeMs` ON `study_sessions` (`endTimeMs`)")
+    }
+}
+
 val MIGRATION_5_6: Migration = object : Migration(5, 6) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL(
@@ -177,5 +239,14 @@ val MIGRATION_5_6: Migration = object : Migration(5, 6) {
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_attendance_records_slotId` ON `attendance_records` (`slotId`)")
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_attendance_records_postingId` ON `attendance_records` (`postingId`)")
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_attendance_records_subjectId_date` ON `attendance_records` (`subjectId`, `date`)")
+    }
+}
+
+val MIGRATION_10_11: Migration = object : Migration(10, 11) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "ALTER TABLE `app_settings` ADD COLUMN " +
+            "`attendancePromptEnabled` INTEGER NOT NULL DEFAULT 1"
+        )
     }
 }

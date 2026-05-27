@@ -19,4 +19,6 @@ object IstFormatters {
         DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm", Locale.ENGLISH)
     val DAY_OF_WEEK_SHORT: DateTimeFormatter =
         DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH)
+
+    fun formatDate(date: java.time.LocalDate): String = date.format(DATE_DDMMYYYY_SLASH)
 }

@@ -7,6 +7,8 @@ import com.studytrack.india.data.repository.ClassSlotRepositoryImpl
 import com.studytrack.india.data.repository.ClinicalPostingRepositoryImpl
 import com.studytrack.india.data.repository.GeofenceLocationRepositoryImpl
 import com.studytrack.india.data.repository.HolidayRepositoryImpl
+import com.studytrack.india.data.repository.LogbookEntryRepositoryImpl
+import com.studytrack.india.data.repository.StudySessionRepositoryImpl
 import com.studytrack.india.data.repository.SubjectQrCodeRepositoryImpl
 import com.studytrack.india.data.repository.SubjectRepositoryImpl
 import com.studytrack.india.domain.repository.AcademicPeriodRepository
@@ -16,6 +18,8 @@ import com.studytrack.india.domain.repository.ClassSlotRepository
 import com.studytrack.india.domain.repository.ClinicalPostingRepository
 import com.studytrack.india.domain.repository.GeofenceLocationRepository
 import com.studytrack.india.domain.repository.HolidayRepository
+import com.studytrack.india.domain.repository.LogbookEntryRepository
+import com.studytrack.india.domain.repository.StudySessionRepository
 import com.studytrack.india.domain.repository.SubjectQrCodeRepository
 import com.studytrack.india.domain.repository.SubjectRepository
 import dagger.Binds
@@ -54,4 +58,10 @@ abstract class RepositoryModule {
 
     @Binds @Singleton
     abstract fun bindSubjectQrCodeRepository(impl: SubjectQrCodeRepositoryImpl): SubjectQrCodeRepository
+
+    @Binds @Singleton
+    abstract fun bindLogbookEntryRepository(impl: LogbookEntryRepositoryImpl): LogbookEntryRepository
+
+    @Binds @Singleton
+    abstract fun bindStudySessionRepository(impl: StudySessionRepositoryImpl): StudySessionRepository
 }

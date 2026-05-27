@@ -12,4 +12,12 @@
     <files-path
         name="backups"
         path="backups/" />
+    <!-- Logbook photo storage (Module 12) -->
+    <files-path
+        name="logbook_photos"
+        path="logbook_photos/" />
+    <!-- Logbook draft capture staging (Module 12) -->
+    <files-path
+        name="logbook_cache"
+        path="logbook_cache/" />
 </paths>

@@ -65,6 +65,8 @@ fun SubjectListScreen(
     onOpenGeofences: (Long) -> Unit,
     onOpenQrManagement: (Long) -> Unit,
     onOpenAttendance: (Long) -> Unit,
+    onOpenLogbook: (Long) -> Unit = {},
+    onStartStudySession: (Long) -> Unit = {},
     viewModel: SubjectListViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -179,11 +181,14 @@ fun SubjectListScreen(
                     SubjectCard(
                         subject = subject,
                         showPostings = activePeriod?.isMedical == true,
+                        showLogbook = activePeriod?.isMedical == true,
                         onClick = { onEditSubject(subject.id) },
                         onOpenSlots = { onOpenSlots(subject.id) },
                         onOpenPostings = { onOpenPostings(subject.id) },
                         onOpenGeofences = { onOpenGeofences(subject.id) },
                         onOpenQrManagement = { onOpenQrManagement(subject.id) },
+                        onManageLogbook = { onOpenLogbook(subject.id) },
+                        onStartStudySession = { onStartStudySession(subject.id) },
                         onOpenAttendance = { onOpenAttendance(subject.id) },
                         onDelete = { subjectPendingDelete = subject }
                     )
@@ -244,11 +249,14 @@ fun SubjectListScreen(
 private fun SubjectCard(
     subject: Subject,
     showPostings: Boolean,
+    showLogbook: Boolean = false,
     onClick: () -> Unit,
     onOpenSlots: () -> Unit,
     onOpenPostings: () -> Unit,
     onOpenGeofences: () -> Unit,
     onOpenQrManagement: () -> Unit,
+    onManageLogbook: () -> Unit = {},
+    onStartStudySession: () -> Unit = {},
     onOpenAttendance: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -340,6 +348,22 @@ private fun SubjectCard(
                         onClick = {
                             menuExpanded = false
                             onOpenQrManagement()
+                        }
+                    )
+                    if (showLogbook) {
+                        DropdownMenuItem(
+                            text = { Text("Manage logbook") },
+                            onClick = {
+                                menuExpanded = false
+                                onManageLogbook()
+                            }
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text("Start study session") },
+                        onClick = {
+                            menuExpanded = false
+                            onStartStudySession()
                         }
                     )
                     DropdownMenuItem(

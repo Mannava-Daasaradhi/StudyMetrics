@@ -14,8 +14,10 @@ import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -35,7 +37,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.studytrack.india.core.model.StudentProfile
+import com.studytrack.india.core.model.StudySessionState
 import com.studytrack.india.core.util.IstFormatters
+import com.studytrack.india.presentation.study.components.ResumeSessionBanner
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -45,6 +49,9 @@ fun HomeStubScreen(
     onOpenAttendance: () -> Unit,
     onNavigateToQrScanner: () -> Unit,
     onNavigateToQrManager: () -> Unit,
+    onNavigateToLogbookList: () -> Unit = {},
+    onNavigateToStudySession: () -> Unit = {},
+    onNavigateToStudyHistory: () -> Unit = {},
     viewModel: HomeStubViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -77,6 +84,15 @@ fun HomeStubScreen(
                 .padding(24.dp),
             verticalArrangement = Arrangement.Top
         ) {
+            if (state.studySessionState.hasActiveSession) {
+                ResumeSessionBanner(
+                    state = state.studySessionState,
+                    elapsedMs = state.studySessionElapsedMs,
+                    subjectName = state.studySessionSubjectName,
+                    onClick = onNavigateToStudySession
+                )
+                Spacer(Modifier.height(8.dp))
+            }
             Text(
                 "Welcome, ${settings.studentName}",
                 style = MaterialTheme.typography.headlineMedium
@@ -88,6 +104,11 @@ fun HomeStubScreen(
                 else "Medical profile — NMC 75% per pillar",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Studied today: ${state.dailyStudyMinutes / 60}h ${state.dailyStudyMinutes % 60}m",
+                style = MaterialTheme.typography.bodySmall
             )
             Spacer(Modifier.height(24.dp))
 
@@ -185,6 +206,40 @@ fun HomeStubScreen(
                         Icon(Icons.Filled.QrCode2, contentDescription = null)
                     },
                     modifier = Modifier.clickable { onNavigateToQrManager() }
+                )
+            }
+
+            if (state.isMedical) {
+                Spacer(Modifier.height(12.dp))
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    ListItem(
+                        headlineContent = { Text("Logbook") },
+                        supportingContent = {
+                            Text("Log clinical cases and procedures")
+                        },
+                        leadingContent = {
+                            Icon(
+                                imageVector = Icons.Outlined.MenuBook,
+                                contentDescription = null
+                            )
+                        },
+                        modifier = Modifier.clickable { onNavigateToLogbookList() }
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            Card(modifier = Modifier.fillMaxWidth()) {
+                ListItem(
+                    headlineContent = { Text("Start study session") },
+                    leadingContent = { Icon(Icons.Outlined.Timer, contentDescription = null) },
+                    modifier = Modifier.clickable { onNavigateToStudySession() }
+                )
+                HorizontalDivider()
+                ListItem(
+                    headlineContent = { Text("Study history") },
+                    leadingContent = { Icon(Icons.Outlined.History, contentDescription = null) },
+                    modifier = Modifier.clickable { onNavigateToStudyHistory() }
                 )
             }
         }

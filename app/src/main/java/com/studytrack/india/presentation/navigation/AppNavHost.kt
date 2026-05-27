@@ -15,6 +15,10 @@ import com.studytrack.india.presentation.holiday.HolidayEditScreen
 import com.studytrack.india.presentation.holiday.HolidayEditViewModel
 import com.studytrack.india.presentation.holiday.HolidayListScreen
 import com.studytrack.india.presentation.home.HomeStubScreen
+import com.studytrack.india.presentation.logbook.LogbookDetailScreen
+import com.studytrack.india.presentation.logbook.LogbookEditScreen
+import com.studytrack.india.presentation.logbook.LogbookListScreen
+import com.studytrack.india.presentation.logbook.LogbookPhotoViewerScreen
 import com.studytrack.india.presentation.onboarding.ProfileSelectionScreen
 import com.studytrack.india.presentation.period.PeriodEditScreen
 import com.studytrack.india.presentation.period.PeriodEditViewModel
@@ -34,6 +38,10 @@ import com.studytrack.india.presentation.qr.QrManagerScreen
 import com.studytrack.india.presentation.qr.QrScannerScreen
 import com.studytrack.india.presentation.qr.QrViewScreen
 import com.studytrack.india.presentation.quickmark.QuickMarkScreen
+import com.studytrack.india.presentation.notifications.NotificationsSettingsScreen
+import com.studytrack.india.presentation.study.StudyHistoryScreen
+import com.studytrack.india.presentation.study.StudySessionDetailScreen
+import com.studytrack.india.presentation.study.StudySessionScreen
 import com.studytrack.india.presentation.subject.SubjectEditScreen
 import com.studytrack.india.presentation.subject.SubjectEditViewModel
 import com.studytrack.india.presentation.subject.SubjectListScreen
@@ -56,7 +64,16 @@ fun AppNavHost(navController: NavHostController, startDestination: String) {
                 onOpenSubjects = { navController.navigate(Destinations.SubjectList.route) },
                 onOpenAttendance = { navController.navigate(Destinations.AttendanceSummary.route) },
                 onNavigateToQrScanner = { navController.navigate(Destinations.QrScanner.route()) },
-                onNavigateToQrManager = { navController.navigate(Destinations.QrManager.route()) }
+                onNavigateToQrManager = { navController.navigate(Destinations.QrManager.route()) },
+                onNavigateToLogbookList = {
+                    navController.navigate(Destinations.LogbookList.route())
+                },
+                onNavigateToStudySession = {
+                    navController.navigate(Destinations.StudySession.route())
+                },
+                onNavigateToStudyHistory = {
+                    navController.navigate(Destinations.StudyHistory.route())
+                }
             )
         }
 
@@ -65,8 +82,15 @@ fun AppNavHost(navController: NavHostController, startDestination: String) {
                 onBack = { navController.popBackStack() },
                 onOpenPeriodList = { navController.navigate(Destinations.PeriodList.route) },
                 onOpenHolidayList = { navController.navigate(Destinations.HolidayList.route) },
-                onOpenDevMenu = { navController.navigate(Destinations.DevMenu.route) }
+                onOpenDevMenu = { navController.navigate(Destinations.DevMenu.route) },
+                onNavigateToNotificationsSettings = {
+                    navController.navigate(Destinations.NotificationsSettings.route())
+                }
             )
+        }
+
+        composable(route = Destinations.NotificationsSettings.ROUTE) {
+            NotificationsSettingsScreen(onBack = { navController.popBackStack() })
         }
 
         composable(Destinations.DevMenu.route) {
@@ -124,7 +148,11 @@ fun AppNavHost(navController: NavHostController, startDestination: String) {
                 onOpenPostings = { id -> navController.navigate(Destinations.PostingList.build(id)) },
                 onOpenGeofences = { id -> navController.navigate(Destinations.GeofenceList.build(id)) },
                 onOpenQrManagement = { id -> navController.navigate(Destinations.QrView.route(id)) },
-                onOpenAttendance = { id -> navController.navigate(Destinations.AttendanceDetail.build(id)) }
+                onOpenAttendance = { id -> navController.navigate(Destinations.AttendanceDetail.build(id)) },
+                onOpenLogbook = { id -> navController.navigate(Destinations.LogbookList.route(id)) },
+                onStartStudySession = { id ->
+                    navController.navigate(Destinations.StudySession.route(id))
+                }
             )
         }
 
@@ -310,6 +338,112 @@ fun AppNavHost(navController: NavHostController, startDestination: String) {
             )
         ) {
             QuickMarkScreen(onBack = { navController.popBackStack() })
+        }
+
+        // Module 12 — Logbook routes
+        composable(
+            route = Destinations.LogbookList.ROUTE,
+            arguments = listOf(
+                navArgument(Destinations.LogbookList.ARG_SUBJECT_ID) {
+                    type = NavType.LongType
+                    defaultValue = -1L
+                }
+            )
+        ) {
+            LogbookListScreen(
+                onBack = { navController.popBackStack() },
+                onNavigateToEdit = { subjectId, entryId ->
+                    navController.navigate(Destinations.LogbookEdit.route(subjectId, entryId))
+                },
+                onNavigateToDetail = { entryId ->
+                    navController.navigate(Destinations.LogbookDetail.route(entryId))
+                }
+            )
+        }
+
+        composable(
+            route = Destinations.LogbookEdit.ROUTE,
+            arguments = listOf(
+                navArgument(Destinations.LogbookEdit.ARG_SUBJECT_ID) {
+                    type = NavType.LongType
+                },
+                navArgument(Destinations.LogbookEdit.ARG_ENTRY_ID) {
+                    type = NavType.LongType
+                    defaultValue = -1L
+                }
+            )
+        ) {
+            LogbookEditScreen(onBack = { navController.popBackStack() })
+        }
+
+        composable(
+            route = Destinations.LogbookDetail.ROUTE,
+            arguments = listOf(
+                navArgument(Destinations.LogbookDetail.ARG_ENTRY_ID) {
+                    type = NavType.LongType
+                }
+            )
+        ) {
+            LogbookDetailScreen(
+                onBack = { navController.popBackStack() },
+                onNavigateToEdit = { subjectId, entryId ->
+                    navController.navigate(Destinations.LogbookEdit.route(subjectId, entryId)) {
+                        popUpTo(Destinations.LogbookDetail.ROUTE) { inclusive = true }
+                    }
+                },
+                onNavigateToPhotoViewer = { path ->
+                    navController.navigate(Destinations.LogbookPhotoViewer.route(path))
+                }
+            )
+        }
+
+        composable(
+            route = Destinations.LogbookPhotoViewer.ROUTE,
+            arguments = listOf(
+                navArgument(Destinations.LogbookPhotoViewer.ARG_PATH) {
+                    type = NavType.StringType
+                }
+            )
+        ) { backStackEntry ->
+            val rawPath = backStackEntry.arguments?.getString(Destinations.LogbookPhotoViewer.ARG_PATH).orEmpty()
+            val decoded = android.net.Uri.decode(rawPath)
+            LogbookPhotoViewerScreen(
+                photoAbsolutePath = decoded,
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        // Module 13 — Study Session Timer routes
+        composable(
+            route = Destinations.StudySession.ROUTE,
+            arguments = listOf(
+                navArgument(Destinations.StudySession.ARG_SUBJECT_ID) {
+                    type = NavType.LongType
+                    defaultValue = -1L
+                }
+            )
+        ) {
+            StudySessionScreen(onBack = { navController.popBackStack() })
+        }
+
+        composable(route = Destinations.StudyHistory.ROUTE) {
+            StudyHistoryScreen(
+                onBack = { navController.popBackStack() },
+                onNavigateToDetail = { id ->
+                    navController.navigate(Destinations.StudySessionDetail.route(id))
+                }
+            )
+        }
+
+        composable(
+            route = Destinations.StudySessionDetail.ROUTE,
+            arguments = listOf(
+                navArgument(Destinations.StudySessionDetail.ARG_ID) {
+                    type = NavType.LongType
+                }
+            )
+        ) {
+            StudySessionDetailScreen(onBack = { navController.popBackStack() })
         }
     }
 }

@@ -17,6 +17,7 @@ import com.studytrack.india.core.debug.CrashReporter
 import com.studytrack.india.core.util.NotificationChannelIds
 import com.studytrack.india.core.util.NotificationConstants
 import com.studytrack.india.domain.model.ClassSlot
+import com.studytrack.india.domain.model.ClinicalPosting
 import com.studytrack.india.domain.model.Subject
 import com.studytrack.india.MainActivity
 import com.studytrack.india.presentation.navigation.Destinations
@@ -27,13 +28,12 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Centralised builder for system-tray notifications. Module 11 ships only
- * the ATTENDANCE_PROMPT channel; Module 14 will add more by extending
- * [ensureAllChannels].
+ * Centralised notification builder + channel registrar. Owns 5
+ * channels (Module 11's ATTENDANCE_PROMPT + Module 14's 4); Module
+ * 13's STUDY_SESSION_TIMER is owned by StudySessionNotificationHelper.
  *
- * Why a Singleton: channels live for the lifetime of the app's notification-
- * manager registration. Centralising the creation in one place avoids
- * "channel created twice with diverging IMPORTANCE" drift between modules.
+ * Eager init via constructor — channels exist before the first
+ * worker fires, even on first launch.
  */
 @Singleton
 class NotificationHelper @Inject constructor(
@@ -42,67 +42,133 @@ class NotificationHelper @Inject constructor(
 ) {
 
     private val timeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+    private val dateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM")
 
     init {
-        try {
-            ensureAllChannels()
-        } catch (t: Throwable) {
-            crashReporter.recordCrash(t, "NotificationHelper.init.ensureAllChannels")
+        try { ensureAllChannels() } catch (t: Throwable) {
+            crashReporter.recordCrash(t, "NotificationHelper.init")
         }
     }
 
-    /**
-     * Idempotent — create all channels owned by this module. Safe to call
-     * multiple times. Channels persist user-set Sound/Vibration/Importance
-     * across calls (system enforces this; we don't override).
-     */
     fun ensureAllChannels() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
-        val attendance = NotificationChannel(
-            NotificationChannelIds.ATTENDANCE_PROMPT,
-            "Attendance prompts",
-            NotificationManager.IMPORTANCE_DEFAULT
-        ).apply {
-            description = "Reminders to mark attendance shortly after a class ends. " +
-                          "Fires only when no record was already captured by GPS or QR."
-            setShowBadge(true)
-            enableLights(true)
-            enableVibration(true)
-        }
-        nm.createNotificationChannel(attendance)
+        nm.createNotificationChannel(
+            NotificationChannel(
+                NotificationChannelIds.ATTENDANCE_PROMPT,
+                "Attendance prompts",
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = "Reminders to mark attendance shortly after a class ends."
+                setShowBadge(true)
+            }
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(
+                NotificationChannelIds.CLASS_REMINDER,
+                "Class reminders",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "15-minute heads-up before each scheduled class."
+                enableLights(true)
+                enableVibration(true)
+            }
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(
+                NotificationChannelIds.DAILY_ATTENDANCE_ALERT,
+                "Daily attendance summary",
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = "08:00 morning summary of subjects below your threshold."
+            }
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(
+                NotificationChannelIds.CLINICAL_POSTING,
+                "Clinical posting hours",
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = "07:30 daily reminder when an active posting is short on hours."
+            }
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(
+                NotificationChannelIds.IA_COUNTDOWN,
+                "Internal assessment countdown",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "3-day-out reminder for each IA date."
+                enableLights(true)
+                enableVibration(true)
+            }
+        )
     }
 
-    /**
-     * Surface an attendance-prompt notification. No-op if POST_NOTIFICATIONS
-     * is not granted on API 33+.
-     */
-    @SuppressLint("MissingPermission") // Permission checked by hasPostPermission() above the call.
+    // -------- Module 11 — attendance prompt (kept identical) --------
+
     fun showAttendancePrompt(slot: ClassSlot, subject: Subject, date: LocalDate) {
         if (!hasPostPermission()) return
-
-        val notifId = notificationIdFor(slot.id, date)
+        val notifId = notifIdForSlot(NotificationConstants.PROMPT_PI_REQUEST_BASE, slot.id, date)
         val deepLinkRoute = Destinations.QuickMark.route(slot.id, date)
-        val intent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK
-            putExtra(NotificationConstants.EXTRA_DEEP_LINK_ROUTE, deepLinkRoute)
-            putExtra(NotificationConstants.EXTRA_NOTIFICATION_ID, notifId)
-            // Setting a unique URI so each PendingIntent stays distinct in the system cache.
-            data = android.net.Uri.parse("studytrack://quickmark/${slot.id}/${date}")
-        }
-        val pi = PendingIntent.getActivity(
-            context,
-            NotificationConstants.PROMPT_PI_REQUEST_BASE + notifId.and(0x7FFFF),
-            intent,
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-
-        val title = "Did you attend ${subject.name}?"
+        val pi = buildOpenAppPendingIntent(notifId, deepLinkRoute)
         val endTimeFmt = slot.endTime.format(timeFormatter)
         val body = "Slot ended at $endTimeFmt. Tap to mark."
-
         val builder = NotificationCompat.Builder(context, NotificationChannelIds.ATTENDANCE_PROMPT)
             .setSmallIcon(R.drawable.ic_attendance_prompt)
+            .setContentTitle("Did you attend ${subject.name}?")
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+        post(notifId, builder, "showAttendancePrompt")
+    }
+
+    fun cancelAttendancePrompt(slotId: Long, date: LocalDate) {
+        try {
+            val id = notifIdForSlot(NotificationConstants.PROMPT_PI_REQUEST_BASE, slotId, date)
+            NotificationManagerCompat.from(context).cancel(id)
+        } catch (t: Throwable) {
+            crashReporter.recordCrash(t, "NotificationHelper.cancelAttendancePrompt")
+        }
+    }
+
+    // -------- Module 14 — class reminder --------
+
+    fun showClassReminder(slot: ClassSlot, subject: Subject, date: LocalDate) {
+        if (!hasPostPermission()) return
+        val notifId = notifIdForSlot(NotificationConstants.CLASS_REMINDER_PI_BASE, slot.id, date)
+        val deepLinkRoute = Destinations.AttendanceDetail.build(subject.id)
+        val pi = buildOpenAppPendingIntent(notifId, deepLinkRoute)
+        val room = slot.roomNumber?.let { " in $it" } ?: ""
+        val body = "${subject.name} at ${slot.startTime.format(timeFormatter)}$room"
+        val builder = NotificationCompat.Builder(context, NotificationChannelIds.CLASS_REMINDER)
+            .setSmallIcon(R.drawable.ic_class_reminder)
+            .setContentTitle("Class in 15 min")
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+        post(notifId, builder, "showClassReminder")
+    }
+
+    // -------- Module 14 — daily attendance alert --------
+
+    fun showDailyAttendanceAlert(atRiskCount: Int, topThree: List<String>) {
+        if (!hasPostPermission()) return
+        if (atRiskCount <= 0) return
+        val notifId = NotificationConstants.DAILY_ALERT_PI_BASE
+        val pi = buildOpenAppPendingIntent(notifId, Destinations.AttendanceSummary.route)
+        val title = "$atRiskCount subject${if (atRiskCount == 1) "" else "s"} below threshold"
+        val body = topThree.joinToString(", ")
+        val builder = NotificationCompat.Builder(context, NotificationChannelIds.DAILY_ATTENDANCE_ALERT)
+            .setSmallIcon(R.drawable.ic_daily_alert)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
@@ -111,38 +177,92 @@ class NotificationHelper @Inject constructor(
             .setContentIntent(pi)
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
-
-        try {
-            NotificationManagerCompat.from(context).notify(notifId, builder.build())
-        } catch (t: Throwable) {
-            crashReporter.recordCrash(t, "NotificationHelper.showAttendancePrompt")
-        }
+        post(notifId, builder, "showDailyAttendanceAlert")
     }
 
-    /** Cancel a previously-posted attendance prompt. */
-    fun cancelAttendancePrompt(slotId: Long, date: LocalDate) {
-        try {
-            NotificationManagerCompat.from(context)
-                .cancel(notificationIdFor(slotId, date))
-        } catch (t: Throwable) {
-            crashReporter.recordCrash(t, "NotificationHelper.cancelAttendancePrompt")
-        }
+    // -------- Module 14 — clinical posting --------
+
+    fun showClinicalPostingReminder(
+        posting: ClinicalPosting,
+        subject: Subject,
+        hoursShort: Int,
+        dayInPosting: Int,
+        totalDays: Int
+    ) {
+        if (!hasPostPermission()) return
+        val notifId = NotificationConstants.CLINICAL_POSTING_PI_BASE +
+                posting.id.toInt().and(0xFF)
+        val pi = buildOpenAppPendingIntent(notifId, Destinations.AttendanceDetail.build(subject.id))
+        val title = "${posting.department}: ${hoursShort}h short"
+        val body = "Today is day $dayInPosting of $totalDays."
+        val builder = NotificationCompat.Builder(context, NotificationChannelIds.CLINICAL_POSTING)
+            .setSmallIcon(R.drawable.ic_clinical_posting)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+        post(notifId, builder, "showClinicalPostingReminder")
     }
 
-    /**
-     * Stable notification id derived from (slotId, date). The same prompt
-     * is updated in place if re-posted. Masked to stay positive.
-     */
-    private fun notificationIdFor(slotId: Long, date: LocalDate): Int {
-        val raw = slotId.toInt() xor date.toEpochDay().toInt()
+    // -------- Module 14 — IA countdown --------
+
+    fun showIaCountdown(subject: Subject, iaDate: LocalDate, daysAway: Int) {
+        if (!hasPostPermission()) return
+        val notifId = NotificationConstants.IA_COUNTDOWN_PI_BASE +
+                ((subject.id.toInt() xor iaDate.toEpochDay().toInt()) and 0xFFFF)
+        val pi = buildOpenAppPendingIntent(notifId, Destinations.AttendanceDetail.build(subject.id))
+        val title = "${subject.name} IA in $daysAway day${if (daysAway == 1) "" else "s"}"
+        val body = "Scheduled ${iaDate.format(dateFormatter)}. Tap to review."
+        val builder = NotificationCompat.Builder(context, NotificationChannelIds.IA_COUNTDOWN)
+            .setSmallIcon(R.drawable.ic_ia_countdown)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+        post(notifId, builder, "showIaCountdown")
+    }
+
+    // -------- Shared helpers --------
+
+    private fun buildOpenAppPendingIntent(notifId: Int, deepLinkRoute: String): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK
+            putExtra(NotificationConstants.EXTRA_DEEP_LINK_ROUTE, deepLinkRoute)
+            putExtra(NotificationConstants.EXTRA_NOTIFICATION_ID, notifId)
+            data = android.net.Uri.parse("studytrack://notif/$notifId")
+        }
+        return PendingIntent.getActivity(
+            context, notifId, intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+    }
+
+    private fun notifIdForSlot(base: Int, slotId: Long, date: LocalDate): Int {
+        val raw = base + (slotId.toInt() xor date.toEpochDay().toInt())
         return raw and 0x7FFFFFFF
     }
 
-    private fun hasPostPermission(): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    @SuppressLint("MissingPermission") // permission guarded by hasPostPermission() at all call sites
+    private fun post(id: Int, builder: NotificationCompat.Builder, ctx: String) {
+        try {
+            NotificationManagerCompat.from(context).notify(id, builder.build())
+        } catch (t: Throwable) {
+            crashReporter.recordCrash(t, "NotificationHelper.$ctx")
+        }
+    }
+
+    private fun hasPostPermission(): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ContextCompat.checkSelfPermission(
                 context, Manifest.permission.POST_NOTIFICATIONS
             ) == PackageManager.PERMISSION_GRANTED
         } else true
-    }
 }
