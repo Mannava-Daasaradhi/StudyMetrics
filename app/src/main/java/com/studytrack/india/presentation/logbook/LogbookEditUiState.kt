@@ -10,7 +10,7 @@ data class LogbookEditUiState(
     val isLoading: Boolean = true,
     val isEditing: Boolean = false,
     val subject: Subject? = null,
-    val date: LocalDate = LocalDate.now(),
+    val date: LocalDate = LocalDate.EPOCH,
     val logEntryType: LogEntryType = LogEntryType.CASE,
     val caseType: CaseType = CaseType.IPD,
     val patientInitials: String = "",
