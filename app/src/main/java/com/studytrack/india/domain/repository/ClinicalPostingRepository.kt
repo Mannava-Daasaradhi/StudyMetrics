@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.Flow
 
 interface ClinicalPostingRepository {
     fun observeBySubject(subjectId: Long): Flow<List<ClinicalPosting>>
+    fun observeAll(): Flow<List<ClinicalPosting>>
     fun observeById(id: Long): Flow<ClinicalPosting?>
     suspend fun getById(id: Long): ClinicalPosting?
     fun observeCountBySubject(subjectId: Long): Flow<Int>
@@ -13,4 +14,5 @@ interface ClinicalPostingRepository {
     suspend fun deleteById(id: Long): Int
     suspend fun deleteBySubject(subjectId: Long): Int
     suspend fun deleteAll()
+    suspend fun replaceAll(items: List<ClinicalPosting>)
 }

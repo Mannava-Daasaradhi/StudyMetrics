@@ -56,6 +56,16 @@ class StudySessionRepositoryImpl @Inject constructor(
         runCatchingDb("deleteAll") { dao.deleteAll() }
     }
 
+    override fun observeAll(): Flow<List<StudySession>> =
+        dao.observeAll().map { list -> list.map { it.toDomain() } }
+
+    override suspend fun replaceAll(items: List<StudySession>) {
+        runCatchingDb("replaceAll") {
+            dao.deleteAll()
+            dao.insertAll(items.map { it.toEntity() })
+        }
+    }
+
     private suspend fun <T> runCatchingDb(context: String, block: suspend () -> T): T? {
         return try { block() } catch (t: Throwable) {
             crashReporter.recordCrash(t, "StudySessionRepository.$context")

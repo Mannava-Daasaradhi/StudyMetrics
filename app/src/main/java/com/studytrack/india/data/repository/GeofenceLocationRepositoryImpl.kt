@@ -65,6 +65,22 @@ class GeofenceLocationRepositoryImpl @Inject constructor(
 
     override suspend fun deleteById(id: Long) = dao.deleteById(id)
 
+    override suspend fun deleteAll() = dao.deleteAll()
+
+    override suspend fun replaceAll(items: List<GeofenceLocation>) {
+        dao.deleteAll()
+        dao.insertAll(items.map { location ->
+            GeofenceLocationEntity(
+                id = location.id,
+                subjectId = location.subjectId,
+                name = location.name,
+                latitude = location.latitude,
+                longitude = location.longitude,
+                createdAt = location.createdAt
+            )
+        })
+    }
+
     private fun GeofenceLocationEntity.toDomain() = GeofenceLocation(
         id = id, subjectId = subjectId, name = name,
         latitude = latitude, longitude = longitude, createdAt = createdAt

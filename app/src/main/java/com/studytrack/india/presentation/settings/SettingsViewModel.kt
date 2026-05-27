@@ -3,6 +3,7 @@ package com.studytrack.india.presentation.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.studytrack.india.core.model.StudentProfile
+import com.studytrack.india.core.model.WipeResult
 import com.studytrack.india.domain.usecase.period.GetActivePeriodUseCase
 import com.studytrack.india.domain.usecase.settings.GetAppSettingsUseCase
 import com.studytrack.india.domain.usecase.settings.UpdateAttendanceThresholdUseCase
@@ -11,10 +12,13 @@ import com.studytrack.india.domain.usecase.settings.UpdateGeofenceRadiusUseCase
 import com.studytrack.india.domain.usecase.settings.UpdateNotificationPreferencesUseCase
 import com.studytrack.india.domain.usecase.settings.UpdateStudentNameUseCase
 import com.studytrack.india.domain.usecase.settings.UpdateStudentProfileUseCase
+import com.studytrack.india.domain.usecase.wipe.WipeAllDataUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -28,7 +32,8 @@ class SettingsViewModel @Inject constructor(
     private val updateThreshold: UpdateAttendanceThresholdUseCase,
     private val updateCondonation: UpdateCondonationPercentUseCase,
     private val updateGeofenceRadius: UpdateGeofenceRadiusUseCase,
-    private val updateNotificationPrefs: UpdateNotificationPreferencesUseCase
+    private val updateNotificationPrefs: UpdateNotificationPreferencesUseCase,
+    private val wipeAllData: WipeAllDataUseCase
 ) : ViewModel() {
 
     val uiState: StateFlow<SettingsUiState> = combine(
@@ -63,5 +68,12 @@ class SettingsViewModel @Inject constructor(
                 iaReminders ?: current.notifyIaReminders
             )
         }
+    }
+
+    private val _wipeEvents = Channel<WipeResult>(Channel.BUFFERED)
+    val wipeEvents = _wipeEvents.receiveAsFlow()
+
+    fun runWipe() {
+        viewModelScope.launch { _wipeEvents.send(wipeAllData()) }
     }
 }

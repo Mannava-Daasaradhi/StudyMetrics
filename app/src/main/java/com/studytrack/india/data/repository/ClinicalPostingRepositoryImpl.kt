@@ -17,6 +17,9 @@ class ClinicalPostingRepositoryImpl @Inject constructor(
     override fun observeBySubject(subjectId: Long): Flow<List<ClinicalPosting>> =
         dao.observeBySubject(subjectId).map { list -> list.map { it.toDomain() } }
 
+    override fun observeAll(): Flow<List<ClinicalPosting>> =
+        dao.observeAll().map { list -> list.map { it.toDomain() } }
+
     override fun observeById(id: Long): Flow<ClinicalPosting?> =
         dao.observeById(id).map { it?.toDomain() }
 
@@ -34,6 +37,11 @@ class ClinicalPostingRepositoryImpl @Inject constructor(
     override suspend fun deleteById(id: Long): Int = dao.deleteById(id)
     override suspend fun deleteBySubject(subjectId: Long): Int = dao.deleteBySubject(subjectId)
     override suspend fun deleteAll() = dao.deleteAll()
+
+    override suspend fun replaceAll(items: List<ClinicalPosting>) {
+        dao.deleteAll()
+        dao.insertAll(items.map { it.toEntity(forceNewId = false) })
+    }
 
     private fun ClinicalPostingEntity.toDomain(): ClinicalPosting = ClinicalPosting(
         id = id,

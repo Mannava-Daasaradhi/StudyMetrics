@@ -6,6 +6,7 @@ import java.time.LocalDate
 
 interface AttendanceRecordRepository {
     fun observeBySubject(subjectId: Long): Flow<List<AttendanceRecord>>
+    fun observeInRange(start: LocalDate, end: LocalDate): Flow<List<AttendanceRecord>>
     fun observeBySubjectInRange(
         subjectId: Long, startInclusive: LocalDate, endInclusive: LocalDate
     ): Flow<List<AttendanceRecord>>
@@ -24,4 +25,6 @@ interface AttendanceRecordRepository {
     suspend fun deleteBySubject(subjectId: Long): Int
     suspend fun deleteAll()
     fun observeCountBySubject(subjectId: Long): Flow<Int>
+    fun observeAll(): Flow<List<AttendanceRecord>>
+    suspend fun replaceAll(items: List<AttendanceRecord>)
 }

@@ -14,4 +14,5 @@ interface AcademicPeriodRepository {
     suspend fun deleteById(id: Long): Int
     suspend fun count(): Int
     suspend fun deleteAll()
+    suspend fun replaceAll(items: List<AcademicPeriod>)
 }

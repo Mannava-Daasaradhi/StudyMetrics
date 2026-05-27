@@ -3,6 +3,7 @@ package com.studytrack.india.domain.repository
 import com.studytrack.india.domain.model.LogbookEntry
 import com.studytrack.india.domain.model.LogbookFilter
 import kotlinx.coroutines.flow.Flow
+import java.time.LocalDate
 
 interface LogbookEntryRepository {
 
@@ -13,6 +14,8 @@ interface LogbookEntryRepository {
     fun observeBySubject(subjectId: Long): Flow<List<LogbookEntry>>
 
     fun observeAll(): Flow<List<LogbookEntry>>
+
+    fun observeInRange(start: LocalDate, end: LocalDate): Flow<List<LogbookEntry>>
 
     fun observeFiltered(filter: LogbookFilter): Flow<List<LogbookEntry>>
 
@@ -29,4 +32,6 @@ interface LogbookEntryRepository {
     suspend fun deleteAll()
 
     suspend fun getAllPhotoAbsolutePaths(): List<String>
+
+    suspend fun replaceAll(items: List<LogbookEntry>)
 }

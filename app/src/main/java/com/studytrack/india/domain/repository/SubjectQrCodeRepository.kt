@@ -19,4 +19,6 @@ interface SubjectQrCodeRepository {
     suspend fun deleteBySubject(subjectId: Long)
 
     suspend fun hasCodeForSubject(subjectId: Long): Boolean
+    suspend fun deleteAll()
+    suspend fun replaceAll(items: List<SubjectQrCode>)
 }

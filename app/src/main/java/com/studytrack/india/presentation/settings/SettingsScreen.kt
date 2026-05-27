@@ -1,5 +1,6 @@
 package com.studytrack.india.presentation.settings
 
+import android.app.Activity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -15,14 +16,22 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.DeleteForever
+import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Warning
 import com.studytrack.india.BuildConfig
 import com.studytrack.india.core.model.StudentProfile
+import com.studytrack.india.core.model.WipeResult
 import com.studytrack.india.domain.model.AppSettings
+import com.studytrack.india.presentation.backup.components.TypeToConfirmDialog
+import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -33,9 +42,30 @@ fun SettingsScreen(
     onOpenHolidayList: () -> Unit,
     onOpenDevMenu: () -> Unit,
     onNavigateToNotificationsSettings: () -> Unit,
+    onNavigateToExport: () -> Unit,
+    onNavigateToBackupRestore: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    var showWipeStep1 by remember { mutableStateOf(false) }
+    var showWipeStep2 by remember { mutableStateOf(false) }
+    var wipeInProgress by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        viewModel.wipeEvents.collectLatest { result ->
+            wipeInProgress = false
+            when (result) {
+                WipeResult.Success -> (context as? Activity)?.recreate()
+                is WipeResult.PartialSuccess ->
+                    snackbarHostState.showSnackbar("Wiped, but some steps failed: ${result.failedSteps.joinToString()}")
+                is WipeResult.Error ->
+                    snackbarHostState.showSnackbar("Wipe failed: ${result.message}")
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -47,7 +77,8 @@ fun SettingsScreen(
                     }
                 }
             )
-        }
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { inner ->
         if (state.isLoading || state.settings == null) {
             Box(modifier = Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) {
@@ -99,6 +130,54 @@ fun SettingsScreen(
                 },
                 modifier = Modifier.clickable { onNavigateToNotificationsSettings() }
             )
+            ListItem(
+                headlineContent = { Text("Export your data") },
+                supportingContent = { Text("PDF and CSV reports you can share") },
+                leadingContent = { Icon(Icons.Outlined.IosShare, contentDescription = null) },
+                trailingContent = {
+                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
+                },
+                modifier = Modifier.clickable { onNavigateToExport() }
+            )
+            ListItem(
+                headlineContent = { Text("Backup & Restore") },
+                supportingContent = { Text("Encrypted ZIP backup, restore, and full wipe") },
+                leadingContent = { Icon(Icons.Outlined.Backup, contentDescription = null) },
+                trailingContent = {
+                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
+                },
+                modifier = Modifier.clickable { onNavigateToBackupRestore() }
+            )
+
+            Divider()
+            SectionHeader("About")
+            Text(
+                "Personal study/attendance tool. Not a medical records system. Not a substitute for official college records.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+            )
+            Text(
+                "Version ${BuildConfig.VERSION_NAME}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
+            )
+            Spacer(Modifier.height(8.dp))
+            HorizontalDivider()
+            OutlinedButton(
+                onClick = { showWipeStep1 = true },
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.error
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            ) {
+                Icon(Icons.Outlined.DeleteForever, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Wipe all data")
+            }
 
             if (BuildConfig.DEBUG) {
                 Divider()
@@ -112,6 +191,62 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(32.dp))
         }
+    }
+
+    if (showWipeStep1) {
+        AlertDialog(
+            onDismissRequest = { showWipeStep1 = false },
+            icon = { Icon(Icons.Outlined.Warning, contentDescription = null) },
+            title = { Text("Permanently delete all your data?") },
+            text = {
+                Text(
+                    "This will delete every subject, attendance record, " +
+                        "logbook entry, photo, study session, and notification " +
+                        "schedule on this device. The action is irreversible. " +
+                        "Consider creating a backup first if you might want " +
+                        "this data later."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showWipeStep1 = false
+                    showWipeStep2 = true
+                }) { Text("I understand — continue") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showWipeStep1 = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showWipeStep2) {
+        TypeToConfirmDialog(
+            title = "Last chance — type WIPE to delete",
+            body = "Once you tap Wipe, every byte of your study data on this device is gone. This cannot be undone.",
+            confirmToken = "WIPE",
+            confirmLabel = "Wipe",
+            onConfirm = {
+                showWipeStep2 = false
+                wipeInProgress = true
+                viewModel.runWipe()
+            },
+            onCancel = { showWipeStep2 = false }
+        )
+    }
+
+    if (wipeInProgress) {
+        AlertDialog(
+            onDismissRequest = { },
+            title = null,
+            text = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator()
+                    Spacer(Modifier.width(16.dp))
+                    Text("Wiping everything…")
+                }
+            },
+            confirmButton = { }
+        )
     }
 }
 

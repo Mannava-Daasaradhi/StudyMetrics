@@ -18,6 +18,9 @@ class AttendanceRecordRepositoryImpl @Inject constructor(
     override fun observeBySubject(subjectId: Long): Flow<List<AttendanceRecord>> =
         dao.observeBySubject(subjectId).map { list -> list.map { it.toDomain() } }
 
+    override fun observeInRange(start: LocalDate, end: LocalDate): Flow<List<AttendanceRecord>> =
+        dao.observeInRange(start, end).map { list -> list.map { it.toDomain() } }
+
     override fun observeBySubjectInRange(
         subjectId: Long, startInclusive: LocalDate, endInclusive: LocalDate
     ): Flow<List<AttendanceRecord>> =
@@ -52,6 +55,13 @@ class AttendanceRecordRepositoryImpl @Inject constructor(
     override suspend fun deleteBySubject(subjectId: Long): Int = dao.deleteBySubject(subjectId)
     override suspend fun deleteAll() = dao.deleteAll()
     override fun observeCountBySubject(subjectId: Long): Flow<Int> = dao.observeCountBySubject(subjectId)
+    override fun observeAll(): Flow<List<AttendanceRecord>> =
+        dao.observeAll().map { list -> list.map { it.toDomain() } }
+
+    override suspend fun replaceAll(items: List<AttendanceRecord>) {
+        dao.deleteAll()
+        dao.insertAll(items.map { it.toEntity(forceNewId = false) })
+    }
 
     private fun AttendanceRecordEntity.toDomain(): AttendanceRecord = AttendanceRecord(
         id = id, subjectId = subjectId, date = date, slotId = slotId, postingId = postingId,

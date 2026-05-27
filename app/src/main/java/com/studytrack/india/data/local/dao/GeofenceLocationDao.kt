@@ -40,4 +40,10 @@ interface GeofenceLocationDao {
 
     @Query("DELETE FROM geofence_locations WHERE id = :id")
     suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM geofence_locations")
+    suspend fun deleteAll()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(entities: List<GeofenceLocationEntity>): List<Long>
 }

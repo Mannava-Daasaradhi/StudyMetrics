@@ -6,6 +6,7 @@ import java.time.DayOfWeek
 
 interface ClassSlotRepository {
     fun observeBySubject(subjectId: Long): Flow<List<ClassSlot>>
+    fun observeAll(): Flow<List<ClassSlot>>
     fun observeById(id: Long): Flow<ClassSlot?>
     suspend fun getById(id: Long): ClassSlot?
     fun observeByDay(dayOfWeek: DayOfWeek): Flow<List<ClassSlot>>
@@ -15,4 +16,5 @@ interface ClassSlotRepository {
     suspend fun deleteById(id: Long): Int
     suspend fun deleteBySubject(subjectId: Long): Int
     suspend fun deleteAll()
+    suspend fun replaceAll(items: List<ClassSlot>)
 }

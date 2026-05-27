@@ -14,4 +14,6 @@ interface GeofenceLocationRepository {
     suspend fun create(location: GeofenceLocation): Long
     suspend fun update(location: GeofenceLocation)
     suspend fun deleteById(id: Long)
+    suspend fun deleteAll()
+    suspend fun replaceAll(items: List<GeofenceLocation>)
 }

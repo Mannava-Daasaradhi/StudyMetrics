@@ -57,6 +57,8 @@ class ObserveTodayScheduleUseCaseTest {
             override suspend fun setDailyAttendanceAlertEnabled(enabled: Boolean) = Unit
             override suspend fun setClinicalPostingReminderEnabled(enabled: Boolean) = Unit
             override suspend fun setIaCountdownEnabled(enabled: Boolean) = Unit
+            override suspend fun replace(settings: AppSettings) = Unit
+            override suspend fun reset() = Unit
         }
 
     private fun buildFakePeriodRepo(): AcademicPeriodRepository =
@@ -72,11 +74,13 @@ class ObserveTodayScheduleUseCaseTest {
             override suspend fun deleteById(id: Long): Int = 0
             override suspend fun count(): Int = 1
             override suspend fun deleteAll() = Unit
+            override suspend fun replaceAll(items: List<AcademicPeriod>) = Unit
         }
 
     private fun buildFakeSubjectRepo(subjects: List<Subject>): SubjectRepository =
         object : SubjectRepository {
             override fun observeByPeriod(periodId: Long): Flow<List<Subject>> = flowOf(subjects)
+            override fun observeAll(): Flow<List<Subject>> = flowOf(subjects)
             override fun observeById(id: Long): Flow<Subject?> = flowOf(null)
             override suspend fun getById(id: Long): Subject? = null
             override suspend fun create(subject: Subject): Long = 0L
@@ -85,11 +89,13 @@ class ObserveTodayScheduleUseCaseTest {
             override suspend fun deleteByPeriod(periodId: Long): Int = 0
             override fun observeCountByPeriod(periodId: Long): Flow<Int> = flowOf(0)
             override suspend fun deleteAll() = Unit
+            override suspend fun replaceAll(items: List<Subject>) = Unit
         }
 
     private fun buildFakeSlotRepo(slots: List<ClassSlot>): ClassSlotRepository =
         object : ClassSlotRepository {
             override fun observeBySubject(subjectId: Long): Flow<List<ClassSlot>> = flowOf(slots.filter { it.subjectId == subjectId })
+            override fun observeAll(): Flow<List<ClassSlot>> = flowOf(slots)
             override fun observeById(id: Long): Flow<ClassSlot?> = flowOf(null)
             override suspend fun getById(id: Long): ClassSlot? = null
             override fun observeByDay(dayOfWeek: DayOfWeek): Flow<List<ClassSlot>> = flowOf(emptyList())
@@ -99,11 +105,13 @@ class ObserveTodayScheduleUseCaseTest {
             override suspend fun deleteById(id: Long): Int = 0
             override suspend fun deleteBySubject(subjectId: Long): Int = 0
             override suspend fun deleteAll() = Unit
+            override suspend fun replaceAll(items: List<ClassSlot>) = Unit
         }
 
     private fun buildFakeAttendanceRepo(existingRecord: AttendanceRecord?): AttendanceRecordRepository =
         object : AttendanceRecordRepository {
             override fun observeBySubject(subjectId: Long): Flow<List<AttendanceRecord>> = flowOf(emptyList())
+            override fun observeInRange(start: LocalDate, end: LocalDate): Flow<List<AttendanceRecord>> = flowOf(emptyList())
             override fun observeBySubjectInRange(subjectId: Long, startInclusive: LocalDate, endInclusive: LocalDate): Flow<List<AttendanceRecord>> = flowOf(emptyList())
             override suspend fun getBySubjectInRange(subjectId: Long, startInclusive: LocalDate, endInclusive: LocalDate): List<AttendanceRecord> = emptyList()
             override fun observeByDay(date: LocalDate): Flow<List<AttendanceRecord>> = flowOf(emptyList())
@@ -116,6 +124,8 @@ class ObserveTodayScheduleUseCaseTest {
             override suspend fun deleteBySubject(subjectId: Long): Int = 0
             override suspend fun deleteAll() = Unit
             override fun observeCountBySubject(subjectId: Long): Flow<Int> = flowOf(0)
+            override fun observeAll(): Flow<List<AttendanceRecord>> = flowOf(emptyList())
+            override suspend fun replaceAll(items: List<AttendanceRecord>) = Unit
         }
 
     private fun buildFakeHolidayRepo(isHoliday: Boolean): HolidayRepository =
@@ -131,6 +141,7 @@ class ObserveTodayScheduleUseCaseTest {
             override suspend fun deleteById(id: Long): Int = 0
             override suspend fun deleteAll() = Unit
             override suspend fun count(): Int = 0
+            override suspend fun replaceAll(items: List<Holiday>) = Unit
         }
 
     private fun buildSubject(id: Long) = Subject(

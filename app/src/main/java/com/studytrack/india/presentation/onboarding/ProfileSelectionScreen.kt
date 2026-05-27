@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.collectLatest
 @Composable
 fun ProfileSelectionScreen(
     onOnboardingComplete: () -> Unit,
+    onNavigateToRestore: (() -> Unit)? = null,
     viewModel: ProfileSelectionViewModel = hiltViewModel()
 ) {
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
@@ -75,6 +76,15 @@ fun ProfileSelectionScreen(
             ) {
                 if (ui.isSubmitting) CircularProgressIndicator(modifier = Modifier.size(24.dp))
                 else Text("Continue", fontWeight = FontWeight.SemiBold)
+            }
+
+            if (onNavigateToRestore != null) {
+                TextButton(
+                    onClick = onNavigateToRestore,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Restore from backup instead")
+                }
             }
         }
     }

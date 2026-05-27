@@ -145,4 +145,20 @@ sealed class Destinations(val route: String) {
         const val ROUTE = "battery_walkthrough"
         fun route(): String = ROUTE
     }
+
+    // Module 17 — Backup / Restore
+    object BackupRestore {
+        const val ROUTE = "backup_restore"
+        fun route(): String = ROUTE
+    }
+
+    object CreateBackup {
+        const val ROUTE = "backup_create"
+        fun route(): String = ROUTE
+    }
+
+    object RestoreFlow {
+        const val ROUTE = "backup_restore_flow"
+        fun route(): String = ROUTE
+    }
 }

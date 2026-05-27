@@ -39,6 +39,12 @@ interface ClassSlotDao {
     @Query("DELETE FROM class_slots WHERE subjectId = :subjectId")
     suspend fun deleteBySubject(subjectId: Long): Int
 
+    @Query("SELECT * FROM class_slots ORDER BY subjectId ASC, dayOfWeek ASC, startTime ASC")
+    fun observeAll(): Flow<List<ClassSlotEntity>>
+
     @Query("DELETE FROM class_slots")
     suspend fun deleteAll()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(entities: List<ClassSlotEntity>): List<Long>
 }

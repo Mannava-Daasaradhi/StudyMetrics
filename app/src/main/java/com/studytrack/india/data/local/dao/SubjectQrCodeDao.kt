@@ -50,4 +50,10 @@ interface SubjectQrCodeDao {
 
     @Query("SELECT EXISTS(SELECT 1 FROM subject_qr_codes WHERE subjectId = :subjectId)")
     suspend fun hasCodeForSubject(subjectId: Long): Boolean
+
+    @Query("DELETE FROM subject_qr_codes")
+    suspend fun deleteAll()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(entities: List<SubjectQrCodeEntity>): List<Long>
 }

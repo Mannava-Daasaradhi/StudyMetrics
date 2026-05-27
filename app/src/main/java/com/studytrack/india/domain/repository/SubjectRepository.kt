@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.Flow
 
 interface SubjectRepository {
     fun observeByPeriod(periodId: Long): Flow<List<Subject>>
+    fun observeAll(): Flow<List<Subject>>
     fun observeById(id: Long): Flow<Subject?>
     suspend fun getById(id: Long): Subject?
     suspend fun create(subject: Subject): Long
@@ -13,4 +14,5 @@ interface SubjectRepository {
     suspend fun deleteByPeriod(periodId: Long): Int
     fun observeCountByPeriod(periodId: Long): Flow<Int>
     suspend fun deleteAll()
+    suspend fun replaceAll(items: List<Subject>)
 }

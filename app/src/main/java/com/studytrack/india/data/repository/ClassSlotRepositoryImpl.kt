@@ -18,6 +18,9 @@ class ClassSlotRepositoryImpl @Inject constructor(
     override fun observeBySubject(subjectId: Long): Flow<List<ClassSlot>> =
         dao.observeBySubject(subjectId).map { list -> list.map { it.toDomain() } }
 
+    override fun observeAll(): Flow<List<ClassSlot>> =
+        dao.observeAll().map { list -> list.map { it.toDomain() } }
+
     override fun observeById(id: Long): Flow<ClassSlot?> =
         dao.observeById(id).map { it?.toDomain() }
 
@@ -38,6 +41,11 @@ class ClassSlotRepositoryImpl @Inject constructor(
     override suspend fun deleteById(id: Long): Int = dao.deleteById(id)
     override suspend fun deleteBySubject(subjectId: Long): Int = dao.deleteBySubject(subjectId)
     override suspend fun deleteAll() = dao.deleteAll()
+
+    override suspend fun replaceAll(items: List<ClassSlot>) {
+        dao.deleteAll()
+        dao.insertAll(items.map { it.toEntity(forceNewId = false) })
+    }
 
     private fun ClassSlotEntity.toDomain(): ClassSlot = ClassSlot(
         id = id,

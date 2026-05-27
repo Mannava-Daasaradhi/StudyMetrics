@@ -37,6 +37,11 @@ class AcademicPeriodRepositoryImpl @Inject constructor(
 
     override suspend fun deleteAll() = dao.deleteAll()
 
+    override suspend fun replaceAll(items: List<AcademicPeriod>) {
+        dao.deleteAll()
+        dao.insertAll(items.map { it.toEntity(forceNewId = false) })
+    }
+
     private fun AcademicPeriodEntity.toDomain(): AcademicPeriod = AcademicPeriod(
         id = id, name = name, startDate = startDate, endDate = endDate,
         profileType = profileType, mbbsPhase = mbbsPhase, createdAt = createdAt

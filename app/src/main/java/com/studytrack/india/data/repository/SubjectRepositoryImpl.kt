@@ -17,6 +17,9 @@ class SubjectRepositoryImpl @Inject constructor(
     override fun observeByPeriod(periodId: Long): Flow<List<Subject>> =
         dao.observeByPeriod(periodId).map { list -> list.map { it.toDomain() } }
 
+    override fun observeAll(): Flow<List<Subject>> =
+        dao.observeAll().map { list -> list.map { it.toDomain() } }
+
     override fun observeById(id: Long): Flow<Subject?> =
         dao.observeById(id).map { it?.toDomain() }
 
@@ -35,6 +38,11 @@ class SubjectRepositoryImpl @Inject constructor(
         dao.observeCountByPeriod(periodId)
 
     override suspend fun deleteAll() = dao.deleteAll()
+
+    override suspend fun replaceAll(items: List<Subject>) {
+        dao.deleteAll()
+        dao.insertAll(items.map { it.toEntity(forceNewId = false) })
+    }
 
     private fun SubjectEntity.toDomain(): Subject = Subject(
         id = id,

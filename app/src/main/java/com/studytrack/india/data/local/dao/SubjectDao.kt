@@ -35,6 +35,12 @@ interface SubjectDao {
     @Query("SELECT COUNT(*) FROM subjects WHERE academicPeriodId = :periodId")
     fun observeCountByPeriod(periodId: Long): Flow<Int>
 
+    @Query("SELECT * FROM subjects ORDER BY academicPeriodId ASC, name ASC")
+    fun observeAll(): Flow<List<SubjectEntity>>
+
     @Query("DELETE FROM subjects")
     suspend fun deleteAll()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(entities: List<SubjectEntity>): List<Long>
 }

@@ -47,6 +47,11 @@ class HolidayRepositoryImpl @Inject constructor(
 
     override suspend fun count(): Int = dao.count()
 
+    override suspend fun replaceAll(items: List<Holiday>) {
+        dao.deleteAll()
+        dao.insertAll(items.map { it.toEntity(forceNewId = false) })
+    }
+
     private fun HolidayEntity.toDomain(): Holiday = Holiday(
         id = id,
         date = clock.toLocalDate(date),

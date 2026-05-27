@@ -104,6 +104,38 @@ class PhotoStorage @Inject constructor(
         deleted
     }
 
+    suspend fun listAllPersistedPhotos(): List<File> = withContext(Dispatchers.IO) {
+        try {
+            photosDir.listFiles()?.toList() ?: emptyList()
+        } catch (t: Throwable) {
+            crashReporter.recordCrash(t, "PhotoStorage.listAllPersistedPhotos")
+            emptyList()
+        }
+    }
+
+    suspend fun persistFromBackup(src: File): String? = withContext(Dispatchers.IO) {
+        try {
+            val target = File(photosDir, src.name)
+            src.copyTo(target, overwrite = true)
+            target.absolutePath
+        } catch (t: Throwable) {
+            crashReporter.recordCrash(t, "PhotoStorage.persistFromBackup src=${src.name}")
+            null
+        }
+    }
+
+    suspend fun deleteAllPersistedPhotos(): Int = withContext(Dispatchers.IO) {
+        var deleted = 0
+        try {
+            photosDir.listFiles()?.forEach { file ->
+                if (file.delete()) deleted++
+            }
+        } catch (t: Throwable) {
+            crashReporter.recordCrash(t, "PhotoStorage.deleteAllPersistedPhotos")
+        }
+        deleted
+    }
+
     fun contentUriFor(committedAbsolutePath: String): String? {
         return try {
             val file = File(committedAbsolutePath)

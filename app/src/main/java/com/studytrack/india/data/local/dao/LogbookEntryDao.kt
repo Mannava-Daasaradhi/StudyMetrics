@@ -7,6 +7,7 @@ import androidx.room.Query
 import androidx.room.Update
 import com.studytrack.india.data.local.entity.LogbookEntryEntity
 import kotlinx.coroutines.flow.Flow
+import java.time.LocalDate
 
 @Dao
 interface LogbookEntryDao {
@@ -22,6 +23,9 @@ interface LogbookEntryDao {
 
     @Query("SELECT * FROM logbook_entries ORDER BY date DESC, id DESC")
     fun observeAll(): Flow<List<LogbookEntryEntity>>
+
+    @Query("SELECT * FROM logbook_entries WHERE date >= :start AND date <= :end ORDER BY date ASC")
+    fun observeInRange(start: LocalDate, end: LocalDate): Flow<List<LogbookEntryEntity>>
 
     @Query(
         """
@@ -62,4 +66,7 @@ interface LogbookEntryDao {
 
     @Query("SELECT photoUri FROM logbook_entries WHERE photoUri IS NOT NULL")
     suspend fun getAllPhotoUris(): List<String>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(entities: List<LogbookEntryEntity>): List<Long>
 }

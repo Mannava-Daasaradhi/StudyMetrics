@@ -54,6 +54,8 @@ class CalculateAtRiskCountUseCaseTest {
             override suspend fun setDailyAttendanceAlertEnabled(enabled: Boolean) = Unit
             override suspend fun setClinicalPostingReminderEnabled(enabled: Boolean) = Unit
             override suspend fun setIaCountdownEnabled(enabled: Boolean) = Unit
+            override suspend fun replace(settings: AppSettings) = Unit
+            override suspend fun reset() = Unit
         }
 
     private fun buildFakePeriodRepo(): AcademicPeriodRepository =
@@ -69,11 +71,13 @@ class CalculateAtRiskCountUseCaseTest {
             override suspend fun deleteById(id: Long): Int = 0
             override suspend fun count(): Int = 1
             override suspend fun deleteAll() = Unit
+            override suspend fun replaceAll(items: List<AcademicPeriod>) = Unit
         }
 
     private fun buildFakeSubjectRepo(subjects: List<Subject>): SubjectRepository =
         object : SubjectRepository {
             override fun observeByPeriod(periodId: Long): Flow<List<Subject>> = flowOf(subjects)
+            override fun observeAll(): Flow<List<Subject>> = flowOf(subjects)
             override fun observeById(id: Long): Flow<Subject?> = flowOf(null)
             override suspend fun getById(id: Long): Subject? = subjects.find { it.id == id }
             override suspend fun create(subject: Subject): Long = 0L
@@ -82,6 +86,7 @@ class CalculateAtRiskCountUseCaseTest {
             override suspend fun deleteByPeriod(periodId: Long): Int = 0
             override fun observeCountByPeriod(periodId: Long): Flow<Int> = flowOf(subjects.size)
             override suspend fun deleteAll() = Unit
+            override suspend fun replaceAll(items: List<Subject>) = Unit
         }
 
     private fun buildSubject(id: Long) = Subject(
@@ -110,6 +115,7 @@ class CalculateAtRiskCountUseCaseTest {
         val periodRepo = buildFakePeriodRepo()
         val fakeSubjectRepo = object : SubjectRepository {
             override fun observeByPeriod(periodId: Long): Flow<List<Subject>> = flowOf(emptyList())
+            override fun observeAll(): Flow<List<Subject>> = flowOf(emptyList())
             override fun observeById(id: Long): Flow<Subject?> = flowOf(null)
             override suspend fun getById(id: Long): Subject? =
                 summaries[id]?.let { buildSubject(id) }
@@ -119,9 +125,11 @@ class CalculateAtRiskCountUseCaseTest {
             override suspend fun deleteByPeriod(periodId: Long): Int = 0
             override fun observeCountByPeriod(periodId: Long): Flow<Int> = flowOf(0)
             override suspend fun deleteAll() = Unit
+            override suspend fun replaceAll(items: List<Subject>) = Unit
         }
         val fakeSlotRepo = object : ClassSlotRepository {
             override fun observeBySubject(subjectId: Long): Flow<List<com.studytrack.india.domain.model.ClassSlot>> = flowOf(emptyList())
+            override fun observeAll(): Flow<List<com.studytrack.india.domain.model.ClassSlot>> = flowOf(emptyList())
             override fun observeById(id: Long): Flow<com.studytrack.india.domain.model.ClassSlot?> = flowOf(null)
             override suspend fun getById(id: Long): com.studytrack.india.domain.model.ClassSlot? = null
             override fun observeByDay(dayOfWeek: DayOfWeek): Flow<List<com.studytrack.india.domain.model.ClassSlot>> = flowOf(emptyList())
@@ -131,9 +139,11 @@ class CalculateAtRiskCountUseCaseTest {
             override suspend fun deleteById(id: Long): Int = 0
             override suspend fun deleteBySubject(subjectId: Long): Int = 0
             override suspend fun deleteAll() = Unit
+            override suspend fun replaceAll(items: List<com.studytrack.india.domain.model.ClassSlot>) = Unit
         }
         val fakePostingRepo = object : ClinicalPostingRepository {
             override fun observeBySubject(subjectId: Long): Flow<List<com.studytrack.india.domain.model.ClinicalPosting>> = flowOf(emptyList())
+            override fun observeAll(): Flow<List<com.studytrack.india.domain.model.ClinicalPosting>> = flowOf(emptyList())
             override fun observeById(id: Long): Flow<com.studytrack.india.domain.model.ClinicalPosting?> = flowOf(null)
             override suspend fun getById(id: Long): com.studytrack.india.domain.model.ClinicalPosting? = null
             override fun observeCountBySubject(subjectId: Long): Flow<Int> = flowOf(0)
@@ -142,9 +152,11 @@ class CalculateAtRiskCountUseCaseTest {
             override suspend fun deleteById(id: Long): Int = 0
             override suspend fun deleteBySubject(subjectId: Long): Int = 0
             override suspend fun deleteAll() = Unit
+            override suspend fun replaceAll(items: List<com.studytrack.india.domain.model.ClinicalPosting>) = Unit
         }
         val fakeAttendanceRepo = object : AttendanceRecordRepository {
             override fun observeBySubject(subjectId: Long): Flow<List<com.studytrack.india.domain.model.AttendanceRecord>> = flowOf(emptyList())
+            override fun observeInRange(start: LocalDate, end: LocalDate): Flow<List<com.studytrack.india.domain.model.AttendanceRecord>> = flowOf(emptyList())
             override fun observeBySubjectInRange(subjectId: Long, startInclusive: LocalDate, endInclusive: LocalDate): Flow<List<com.studytrack.india.domain.model.AttendanceRecord>> = flowOf(emptyList())
             override suspend fun getBySubjectInRange(subjectId: Long, startInclusive: LocalDate, endInclusive: LocalDate): List<com.studytrack.india.domain.model.AttendanceRecord> = emptyList()
             override fun observeByDay(date: LocalDate): Flow<List<com.studytrack.india.domain.model.AttendanceRecord>> = flowOf(emptyList())
@@ -157,6 +169,8 @@ class CalculateAtRiskCountUseCaseTest {
             override suspend fun deleteBySubject(subjectId: Long): Int = 0
             override suspend fun deleteAll() = Unit
             override fun observeCountBySubject(subjectId: Long): Flow<Int> = flowOf(0)
+            override fun observeAll(): Flow<List<com.studytrack.india.domain.model.AttendanceRecord>> = flowOf(emptyList())
+            override suspend fun replaceAll(items: List<com.studytrack.india.domain.model.AttendanceRecord>) = Unit
         }
         val fakeHolidayRepo = object : HolidayRepository {
             override fun observeAll(): Flow<List<Holiday>> = flowOf(emptyList())
@@ -170,6 +184,7 @@ class CalculateAtRiskCountUseCaseTest {
             override suspend fun deleteById(id: Long): Int = 0
             override suspend fun deleteAll() = Unit
             override suspend fun count(): Int = 0
+            override suspend fun replaceAll(items: List<Holiday>) = Unit
         }
         return CalculateSubjectAttendanceUseCase(
             fakeSubjectRepo, periodRepo, fakeSlotRepo, fakePostingRepo,

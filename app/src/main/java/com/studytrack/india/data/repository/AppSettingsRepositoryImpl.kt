@@ -5,6 +5,7 @@ import com.studytrack.india.data.local.dao.AppSettingsDao
 import com.studytrack.india.data.local.entity.AppSettingsEntity
 import com.studytrack.india.domain.model.AppSettings
 import com.studytrack.india.domain.repository.AppSettingsRepository
+
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
@@ -68,6 +69,18 @@ class AppSettingsRepositoryImpl @Inject constructor(
 
     override suspend fun setIaCountdownEnabled(enabled: Boolean) =
         dao.updateIaCountdownEnabled(enabled)
+
+    override suspend fun replace(settings: AppSettings) = dao.upsert(settings.toEntity())
+
+    override suspend fun reset() {
+        dao.deleteAll()
+        dao.upsert(
+            AppSettings.defaults(
+                profile = StudentProfile.ENGINEERING,
+                name = ""
+            ).toEntity()
+        )
+    }
 
     private fun AppSettingsEntity.toDomain(): AppSettings = AppSettings(
         studentProfile = studentProfile,

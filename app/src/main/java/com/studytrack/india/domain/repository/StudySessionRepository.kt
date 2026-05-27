@@ -21,4 +21,6 @@ interface StudySessionRepository {
     suspend fun update(session: StudySession)
     suspend fun deleteById(id: Long): Int
     suspend fun deleteAll()
+    fun observeAll(): Flow<List<StudySession>>
+    suspend fun replaceAll(items: List<StudySession>)
 }

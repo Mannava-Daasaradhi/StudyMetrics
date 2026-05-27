@@ -35,6 +35,12 @@ interface ClinicalPostingDao {
     @Query("DELETE FROM clinical_postings WHERE subjectId = :subjectId")
     suspend fun deleteBySubject(subjectId: Long): Int
 
+    @Query("SELECT * FROM clinical_postings ORDER BY subjectId ASC, postingStartDate ASC")
+    fun observeAll(): Flow<List<ClinicalPostingEntity>>
+
     @Query("DELETE FROM clinical_postings")
     suspend fun deleteAll()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(entities: List<ClinicalPostingEntity>): List<Long>
 }

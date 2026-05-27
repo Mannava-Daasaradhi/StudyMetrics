@@ -17,4 +17,5 @@ interface HolidayRepository {
     suspend fun deleteById(id: Long): Int
     suspend fun deleteAll()
     suspend fun count(): Int
+    suspend fun replaceAll(items: List<Holiday>)
 }

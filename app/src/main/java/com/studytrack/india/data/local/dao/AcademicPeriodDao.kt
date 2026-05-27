@@ -38,4 +38,7 @@ interface AcademicPeriodDao {
 
     @Query("DELETE FROM academic_periods")
     suspend fun deleteAll()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(entities: List<AcademicPeriodEntity>): List<Long>
 }

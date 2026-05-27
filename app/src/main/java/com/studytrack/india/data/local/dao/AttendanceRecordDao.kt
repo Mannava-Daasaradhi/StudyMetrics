@@ -35,6 +35,9 @@ interface AttendanceRecordDao {
         endInclusive: LocalDate
     ): List<AttendanceRecordEntity>
 
+    @Query("SELECT * FROM attendance_records WHERE date >= :start AND date <= :end ORDER BY date ASC")
+    fun observeInRange(start: LocalDate, end: LocalDate): Flow<List<AttendanceRecordEntity>>
+
     @Query("SELECT * FROM attendance_records WHERE date = :date ORDER BY subjectId ASC, id ASC")
     fun observeByDay(date: LocalDate): Flow<List<AttendanceRecordEntity>>
 
@@ -72,4 +75,10 @@ interface AttendanceRecordDao {
 
     @Query("SELECT COUNT(*) FROM attendance_records WHERE subjectId = :subjectId")
     fun observeCountBySubject(subjectId: Long): Flow<Int>
+
+    @Query("SELECT * FROM attendance_records ORDER BY date ASC, id ASC")
+    fun observeAll(): Flow<List<AttendanceRecordEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(entities: List<AttendanceRecordEntity>): List<Long>
 }

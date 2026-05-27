@@ -40,6 +40,10 @@ import com.studytrack.india.presentation.qr.QrManagerScreen
 import com.studytrack.india.presentation.qr.QrScannerScreen
 import com.studytrack.india.presentation.qr.QrViewScreen
 import com.studytrack.india.presentation.quickmark.QuickMarkScreen
+import com.studytrack.india.presentation.backup.BackupRestoreScreen
+import com.studytrack.india.presentation.backup.CreateBackupScreen
+import com.studytrack.india.presentation.backup.RestoreFlowScreen
+import com.studytrack.india.presentation.export.ExportScreen
 import com.studytrack.india.presentation.notifications.NotificationsSettingsScreen
 import com.studytrack.india.presentation.study.StudyHistoryScreen
 import com.studytrack.india.presentation.study.StudySessionDetailScreen
@@ -53,11 +57,16 @@ fun AppNavHost(navController: NavHostController, startDestination: String) {
     NavHost(navController = navController, startDestination = startDestination) {
 
         composable(Destinations.ProfileSelection.route) {
-            ProfileSelectionScreen(onOnboardingComplete = {
-                navController.navigate(Destinations.Home.route) {
-                    popUpTo(Destinations.ProfileSelection.route) { inclusive = true }
+            ProfileSelectionScreen(
+                onOnboardingComplete = {
+                    navController.navigate(Destinations.Home.route) {
+                        popUpTo(Destinations.ProfileSelection.route) { inclusive = true }
+                    }
+                },
+                onNavigateToRestore = {
+                    navController.navigate(Destinations.RestoreFlow.route())
                 }
-            })
+            )
         }
 
         composable(Destinations.Home.route) {
@@ -148,12 +157,36 @@ fun AppNavHost(navController: NavHostController, startDestination: String) {
                 onOpenDevMenu = { navController.navigate(Destinations.DevMenu.route) },
                 onNavigateToNotificationsSettings = {
                     navController.navigate(Destinations.NotificationsSettings.route())
+                },
+                onNavigateToExport = { navController.navigate(Destinations.Export.route) },
+                onNavigateToBackupRestore = {
+                    navController.navigate(Destinations.BackupRestore.route())
                 }
             )
         }
 
+        composable(route = Destinations.BackupRestore.ROUTE) {
+            BackupRestoreScreen(
+                onBack = { navController.popBackStack() },
+                onNavigateToCreate = { navController.navigate(Destinations.CreateBackup.route()) },
+                onNavigateToRestore = { navController.navigate(Destinations.RestoreFlow.route()) }
+            )
+        }
+
+        composable(route = Destinations.CreateBackup.ROUTE) {
+            CreateBackupScreen(onBack = { navController.popBackStack() })
+        }
+
+        composable(route = Destinations.RestoreFlow.ROUTE) {
+            RestoreFlowScreen(onBack = { navController.popBackStack() })
+        }
+
         composable(route = Destinations.NotificationsSettings.ROUTE) {
             NotificationsSettingsScreen(onBack = { navController.popBackStack() })
+        }
+
+        composable(Destinations.Export.route) {
+            ExportScreen(onBack = { navController.popBackStack() })
         }
 
         composable(Destinations.DevMenu.route) {

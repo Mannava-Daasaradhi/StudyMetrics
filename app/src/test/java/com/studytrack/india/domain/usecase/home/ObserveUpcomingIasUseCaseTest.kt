@@ -28,6 +28,7 @@ class ObserveUpcomingIasUseCaseTest {
     private fun buildFakeSubjectRepo(subjects: List<Subject>): SubjectRepository =
         object : SubjectRepository {
             override fun observeByPeriod(periodId: Long): Flow<List<Subject>> = flowOf(subjects)
+            override fun observeAll(): Flow<List<Subject>> = flowOf(subjects)
             override fun observeById(id: Long): Flow<Subject?> = flowOf(null)
             override suspend fun getById(id: Long): Subject? = null
             override suspend fun create(subject: Subject): Long = 0L
@@ -36,6 +37,7 @@ class ObserveUpcomingIasUseCaseTest {
             override suspend fun deleteByPeriod(periodId: Long): Int = 0
             override fun observeCountByPeriod(periodId: Long): Flow<Int> = flowOf(0)
             override suspend fun deleteAll() = Unit
+            override suspend fun replaceAll(items: List<Subject>) = Unit
         }
 
     private fun buildFakeSettingsRepo(): AppSettingsRepository =
@@ -59,6 +61,8 @@ class ObserveUpcomingIasUseCaseTest {
             override suspend fun setDailyAttendanceAlertEnabled(enabled: Boolean) = Unit
             override suspend fun setClinicalPostingReminderEnabled(enabled: Boolean) = Unit
             override suspend fun setIaCountdownEnabled(enabled: Boolean) = Unit
+            override suspend fun replace(settings: AppSettings) = Unit
+            override suspend fun reset() = Unit
         }
 
     private fun buildFakePeriodRepo(): AcademicPeriodRepository =
@@ -75,6 +79,7 @@ class ObserveUpcomingIasUseCaseTest {
             override suspend fun deleteById(id: Long): Int = 0
             override suspend fun count(): Int = 1
             override suspend fun deleteAll() = Unit
+            override suspend fun replaceAll(items: List<AcademicPeriod>) = Unit
         }
 
     private fun buildSubject(

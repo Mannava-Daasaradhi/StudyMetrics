@@ -8,6 +8,7 @@ import com.studytrack.india.domain.model.LogbookFilter
 import com.studytrack.india.domain.repository.LogbookEntryRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -33,6 +34,9 @@ class LogbookEntryRepositoryImpl @Inject constructor(
 
     override fun observeAll(): Flow<List<LogbookEntry>> =
         dao.observeAll().map { list -> list.map { it.toDomain() } }
+
+    override fun observeInRange(start: LocalDate, end: LocalDate): Flow<List<LogbookEntry>> =
+        dao.observeInRange(start, end).map { list -> list.map { it.toDomain() } }
 
     override fun observeFiltered(filter: LogbookFilter): Flow<List<LogbookEntry>> =
         dao.observeFiltered(
@@ -99,6 +103,15 @@ class LogbookEntryRepositoryImpl @Inject constructor(
             crashReporter.recordCrash(t, "LogbookEntryRepository.getAllPhotoUris")
             emptyList()
         }
+
+    override suspend fun replaceAll(items: List<LogbookEntry>) {
+        try {
+            dao.deleteAll()
+            dao.insertAll(items.map { it.toEntity() })
+        } catch (t: Throwable) {
+            crashReporter.recordCrash(t, "LogbookEntryRepository.replaceAll")
+        }
+    }
 }
 
 private fun LogbookEntryEntity.toDomain(): LogbookEntry = LogbookEntry(

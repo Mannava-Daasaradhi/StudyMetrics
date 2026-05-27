@@ -78,4 +78,10 @@ interface StudySessionDao {
 
     @Query("DELETE FROM study_sessions")
     suspend fun deleteAll()
+
+    @Query("SELECT * FROM study_sessions ORDER BY startTimeMs ASC, id ASC")
+    fun observeAll(): Flow<List<StudySessionEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(entities: List<StudySessionEntity>): List<Long>
 }

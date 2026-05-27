@@ -30,4 +30,10 @@ interface AppSettingsRepository {
     suspend fun setDailyAttendanceAlertEnabled(enabled: Boolean)
     suspend fun setClinicalPostingReminderEnabled(enabled: Boolean)
     suspend fun setIaCountdownEnabled(enabled: Boolean)
+
+    // Module 17 — Backup / Wipe
+    /** Overwrites the single settings row with [settings]. */
+    suspend fun replace(settings: AppSettings)
+    /** Wipes app settings row back to factory defaults (ENGINEERING, no name). */
+    suspend fun reset()
 }

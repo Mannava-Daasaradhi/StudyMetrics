@@ -41,6 +41,13 @@ class SubjectQrCodeRepositoryImpl @Inject constructor(
     override suspend fun hasCodeForSubject(subjectId: Long): Boolean =
         withContext(io) { dao.hasCodeForSubject(subjectId) }
 
+    override suspend fun deleteAll() = withContext(io) { dao.deleteAll() }
+
+    override suspend fun replaceAll(items: List<SubjectQrCode>): Unit = withContext(io) {
+        dao.deleteAll()
+        dao.insertAll(items.map { it.toEntity() })
+    }
+
     private fun SubjectQrCodeEntity.toDomain() = SubjectQrCode(
         id = id,
         subjectId = subjectId,
