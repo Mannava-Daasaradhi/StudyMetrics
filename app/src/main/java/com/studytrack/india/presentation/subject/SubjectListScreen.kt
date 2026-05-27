@@ -59,7 +59,7 @@ import kotlinx.coroutines.launch
 fun SubjectListScreen(
     onBack: () -> Unit,
     onAddSubject: () -> Unit,
-    onEditSubject: (Long) -> Unit,
+    onSubjectClick: (Long) -> Unit,
     onOpenSlots: (Long) -> Unit,
     onOpenPostings: (Long) -> Unit,
     onOpenGeofences: (Long) -> Unit,
@@ -182,7 +182,7 @@ fun SubjectListScreen(
                         subject = subject,
                         showPostings = activePeriod?.isMedical == true,
                         showLogbook = activePeriod?.isMedical == true,
-                        onClick = { onEditSubject(subject.id) },
+                        onClick = { onSubjectClick(subject.id) },
                         onOpenSlots = { onOpenSlots(subject.id) },
                         onOpenPostings = { onOpenPostings(subject.id) },
                         onOpenGeofences = { onOpenGeofences(subject.id) },

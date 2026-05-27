@@ -21,6 +21,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
+    <!-- Module 15 — Battery optimisation whitelist (normal-tier, auto-granted at install) -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
     <!-- Module 9 — GPS Geofencing -->
     <!-- ACCESS_COARSE_LOCATION is required alongside FINE on Android 12+ so users can choose granularity. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />

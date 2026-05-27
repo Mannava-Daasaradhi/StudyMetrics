@@ -14,7 +14,9 @@ import com.studytrack.india.presentation.debug.DevMenuScreen
 import com.studytrack.india.presentation.holiday.HolidayEditScreen
 import com.studytrack.india.presentation.holiday.HolidayEditViewModel
 import com.studytrack.india.presentation.holiday.HolidayListScreen
-import com.studytrack.india.presentation.home.HomeStubScreen
+import com.studytrack.india.presentation.battery.BatteryWalkthroughScreen
+import com.studytrack.india.presentation.home.HomeScreen
+import com.studytrack.india.presentation.subject.SubjectDetailScreen
 import com.studytrack.india.presentation.logbook.LogbookDetailScreen
 import com.studytrack.india.presentation.logbook.LogbookEditScreen
 import com.studytrack.india.presentation.logbook.LogbookListScreen
@@ -59,22 +61,83 @@ fun AppNavHost(navController: NavHostController, startDestination: String) {
         }
 
         composable(Destinations.Home.route) {
-            HomeStubScreen(
-                onOpenSettings = { navController.navigate(Destinations.Settings.route) },
-                onOpenSubjects = { navController.navigate(Destinations.SubjectList.route) },
-                onOpenAttendance = { navController.navigate(Destinations.AttendanceSummary.route) },
-                onNavigateToQrScanner = { navController.navigate(Destinations.QrScanner.route()) },
-                onNavigateToQrManager = { navController.navigate(Destinations.QrManager.route()) },
-                onNavigateToLogbookList = {
-                    navController.navigate(Destinations.LogbookList.route())
+            HomeScreen(
+                onNavigateToBatteryWalkthrough = {
+                    navController.navigate(Destinations.BatteryWalkthrough.route())
+                },
+                onNavigateToSubjectDetail = { id ->
+                    navController.navigate(Destinations.SubjectDetail.route(id))
                 },
                 onNavigateToStudySession = {
                     navController.navigate(Destinations.StudySession.route())
                 },
                 onNavigateToStudyHistory = {
                     navController.navigate(Destinations.StudyHistory.route())
+                },
+                onNavigateToAttendanceSummary = {
+                    navController.navigate(Destinations.AttendanceSummary.route)
+                },
+                onNavigateToSubjectList = {
+                    navController.navigate(Destinations.SubjectList.route)
+                },
+                onNavigateToScanQr = {
+                    navController.navigate(Destinations.QrScanner.route())
+                },
+                onNavigateToLogbookList = {
+                    navController.navigate(Destinations.LogbookList.route())
+                },
+                onNavigateToHolidays = {
+                    navController.navigate(Destinations.HolidayList.route)
+                },
+                onNavigateToPeriods = {
+                    navController.navigate(Destinations.PeriodList.route)
+                },
+                onNavigateToSettings = {
+                    navController.navigate(Destinations.Settings.route)
                 }
             )
+        }
+
+        composable(
+            route = Destinations.SubjectDetail.ROUTE,
+            arguments = listOf(
+                navArgument(Destinations.SubjectDetail.ARG_SUBJECT_ID) { type = NavType.LongType }
+            )
+        ) {
+            SubjectDetailScreen(
+                onBack = { navController.popBackStack() },
+                onNavigateToEdit = { id ->
+                    navController.navigate(Destinations.SubjectEdit.build(subjectId = id))
+                },
+                onNavigateToManageSlots = { id ->
+                    navController.navigate(Destinations.SlotList.build(id))
+                },
+                onNavigateToManagePostings = { id ->
+                    navController.navigate(Destinations.PostingList.build(id))
+                },
+                onNavigateToManageGeofences = { id ->
+                    navController.navigate(Destinations.GeofenceList.build(id))
+                },
+                onNavigateToManageQr = { id ->
+                    navController.navigate(Destinations.QrView.route(id))
+                },
+                onNavigateToLogbook = { id ->
+                    navController.navigate(Destinations.LogbookList.route(id))
+                },
+                onNavigateToStartStudySession = { id ->
+                    navController.navigate(Destinations.StudySession.route(id))
+                },
+                onNavigateToMarkAttendance = { id ->
+                    navController.navigate(Destinations.AttendanceRecordEdit.build(subjectId = id, recordId = null))
+                },
+                onNavigateToAttendanceDetail = { id ->
+                    navController.navigate(Destinations.AttendanceDetail.build(id))
+                }
+            )
+        }
+
+        composable(route = Destinations.BatteryWalkthrough.ROUTE) {
+            BatteryWalkthroughScreen(onBack = { navController.popBackStack() })
         }
 
         composable(Destinations.Settings.route) {
@@ -143,7 +206,7 @@ fun AppNavHost(navController: NavHostController, startDestination: String) {
             SubjectListScreen(
                 onBack = { navController.popBackStack() },
                 onAddSubject = { navController.navigate(Destinations.SubjectEdit.build(null)) },
-                onEditSubject = { id -> navController.navigate(Destinations.SubjectEdit.build(id)) },
+                onSubjectClick = { id -> navController.navigate(Destinations.SubjectDetail.route(id)) },
                 onOpenSlots = { id -> navController.navigate(Destinations.SlotList.build(id)) },
                 onOpenPostings = { id -> navController.navigate(Destinations.PostingList.build(id)) },
                 onOpenGeofences = { id -> navController.navigate(Destinations.GeofenceList.build(id)) },

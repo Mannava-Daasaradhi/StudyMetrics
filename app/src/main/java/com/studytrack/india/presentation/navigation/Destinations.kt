@@ -19,7 +19,10 @@ sealed class Destinations(val route: String) {
         fun build(subjectId: Long?) = "subject_edit?subjectId=${subjectId ?: -1L}"
     }
     object SubjectDetail       : Destinations("subject_detail/{subjectId}") {
+        const val ARG_SUBJECT_ID = "subjectId"
+        const val ROUTE = "subject_detail/{subjectId}"
         fun build(subjectId: Long) = "subject_detail/$subjectId"
+        fun route(subjectId: Long) = "subject_detail/$subjectId"
     }
     object SlotList            : Destinations("slot_list/{subjectId}") {
         fun build(subjectId: Long) = "slot_list/$subjectId"
@@ -134,6 +137,12 @@ sealed class Destinations(val route: String) {
     // Module 14 — Notifications settings sub-screen
     object NotificationsSettings {
         const val ROUTE = "notifications_settings"
+        fun route(): String = ROUTE
+    }
+
+    // Module 15 — Battery walkthrough
+    object BatteryWalkthrough {
+        const val ROUTE = "battery_walkthrough"
         fun route(): String = ROUTE
     }
 }
