@@ -19,6 +19,7 @@ import com.studytrack.india.domain.repository.SubjectQrCodeRepository
 import com.studytrack.india.domain.repository.SubjectRepository
 import com.studytrack.india.domain.usecase.notification.CancelAllNotificationSchedulesUseCase
 import com.studytrack.india.domain.usecase.prompt.CancelAllPromptsUseCase
+import com.studytrack.india.domain.usecase.security.ResetDbEncryptionKeyUseCase
 import com.studytrack.india.domain.usecase.study.CancelStudySessionUseCase
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -42,6 +43,7 @@ class WipeAllDataUseCase @Inject constructor(
     private val cancelAllPrompts: CancelAllPromptsUseCase,
     private val cancelStudySession: CancelStudySessionUseCase,
     private val cancelAllNotifications: CancelAllNotificationSchedulesUseCase,
+    private val resetDbEncryptionKey: ResetDbEncryptionKeyUseCase,
     private val crashReporter: CrashReporter,
     @IoDispatcher private val io: CoroutineDispatcher
 ) {
@@ -81,6 +83,10 @@ class WipeAllDataUseCase @Inject constructor(
 
         // Reset settings last (so error recovery can detect an incomplete wipe)
         runStep("settings_reset", failedSteps) { appSettingsRepo.reset() }
+
+        // Module 18 — delete Keystore alias + .db file after clearAllTables.
+        // The next launch generates a fresh AES key and a fresh encrypted DB.
+        runStep("encryption_key", failedSteps) { resetDbEncryptionKey() }
 
         if (failedSteps.isEmpty()) WipeResult.Success
         else WipeResult.PartialSuccess(failedSteps = failedSteps)

@@ -96,7 +96,6 @@ dependencies {
 
     // Logging & diagnostics
     implementation("com.jakewharton.timber:timber:5.0.1")
-    debugImplementation("com.squareup.leakcanary:leakcanary-android:2.13")
 
     // Play Services (location/geofencing)
     implementation("com.google.android.gms:play-services-location:21.2.0")
@@ -122,6 +121,9 @@ dependencies {
     // Module 17 — Backup / Restore (AES-256 ZIP + JSON serialization)
     implementation("net.lingala.zip4j:zip4j:2.11.5")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.2")
+
+    // Module 18 — SQLCipher at-rest DB encryption (BSD-3-clause; ~3 MB per ABI)
+    implementation("net.zetetic:android-database-sqlcipher:4.5.4")
 
     // Coroutines
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")

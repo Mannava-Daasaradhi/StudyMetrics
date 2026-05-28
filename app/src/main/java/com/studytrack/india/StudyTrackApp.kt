@@ -1,6 +1,7 @@
 package com.studytrack.india
 
 import android.app.Application
+import android.content.Context
 import android.util.Log
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
@@ -42,6 +43,13 @@ class StudyTrackApp : Application(), Configuration.Provider {
     @Inject lateinit var notificationHelper: NotificationHelper
 
     @Inject @ApplicationScope lateinit var appScope: CoroutineScope
+
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        // Module 18 — one-time plaintext-to-encrypted DB migration.
+        // Runs synchronously before Hilt builds the DI graph.
+        com.studytrack.india.data.local.security.MigrationRunner(base).run()
+    }
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()

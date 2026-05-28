@@ -2,6 +2,7 @@ package com.studytrack.india.di
 
 import android.content.Context
 import androidx.room.Room
+import androidx.sqlite.db.SupportSQLiteOpenHelper
 import com.studytrack.india.data.local.AppDatabase
 import com.studytrack.india.data.local.dao.AcademicPeriodDao
 import com.studytrack.india.data.local.dao.AppSettingsDao
@@ -26,9 +27,14 @@ import javax.inject.Singleton
 object DatabaseModule {
 
     @Provides @Singleton
-    fun provideAppDatabase(@ApplicationContext context: Context): AppDatabase =
+    fun provideAppDatabase(
+        @ApplicationContext context: Context,
+        sqlCipherFactory: SupportSQLiteOpenHelper.Factory
+    ): AppDatabase =
         Room.databaseBuilder(context, AppDatabase::class.java, AppDatabase.NAME)
+            .openHelperFactory(sqlCipherFactory)
             .addMigrations(*AppDatabase.MIGRATIONS)
+            .fallbackToDestructiveMigration()
             .build()
 
     @Provides fun provideAppSettingsDao(db: AppDatabase): AppSettingsDao = db.appSettingsDao()
