@@ -45,15 +45,12 @@ fun QrManagerScreen(
         },
         snackbarHost = { SnackbarHost(snackbarHost) }
     ) { padding ->
-        if (state.isLoading) {
-            Box(
+        when {
+            state.isLoading -> Box(
                 modifier = Modifier.fillMaxSize().padding(padding),
                 contentAlignment = Alignment.Center
             ) { CircularProgressIndicator() }
-            return@Scaffold
-        }
-        if (state.emptyStateMessage != null) {
-            Box(
+            state.emptyStateMessage != null -> Box(
                 modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -62,26 +59,25 @@ fun QrManagerScreen(
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
-            return@Scaffold
-        }
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            verticalArrangement = Arrangement.spacedBy(0.dp)
-        ) {
-            items(state.rows, key = { it.subject.id }) { row ->
-                ListItem(
-                    headlineContent = { Text(row.subject.name) },
-                    supportingContent = {
-                        Text(
-                            if (row.hasCode) "QR configured" else "Tap to generate"
-                        )
-                    },
-                    leadingContent = {
-                        Icon(Icons.Filled.QrCode2, contentDescription = null)
-                    },
-                    modifier = Modifier.clickable { onOpenSubjectQr(row.subject.id) }
-                )
-                HorizontalDivider()
+            else -> LazyColumn(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                verticalArrangement = Arrangement.spacedBy(0.dp)
+            ) {
+                items(state.rows, key = { it.subject.id }) { row ->
+                    ListItem(
+                        headlineContent = { Text(row.subject.name) },
+                        supportingContent = {
+                            Text(
+                                if (row.hasCode) "QR configured" else "Tap to generate"
+                            )
+                        },
+                        leadingContent = {
+                            Icon(Icons.Filled.QrCode2, contentDescription = null)
+                        },
+                        modifier = Modifier.clickable { onOpenSubjectQr(row.subject.id) }
+                    )
+                    HorizontalDivider()
+                }
             }
         }
     }

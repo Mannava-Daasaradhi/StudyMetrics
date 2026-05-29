@@ -123,10 +123,7 @@ fun SubjectDetailScreen(
                 Modifier.fillMaxSize().padding(padding),
                 contentAlignment = Alignment.Center
             ) { CircularProgressIndicator() }
-            return@Scaffold
-        }
-        val subject = state.subject ?: return@Scaffold
-
+        } else state.subject?.let { subject ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -247,6 +244,7 @@ fun SubjectDetailScreen(
                     Text("View attendance history")
                 }
             }
+        }
         }
     }
 }

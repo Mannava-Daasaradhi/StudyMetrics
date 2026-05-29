@@ -77,8 +77,7 @@ fun NotificationsSettingsScreen(
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
-            return@Scaffold
-        }
+        } else {
         Column(Modifier.fillMaxSize().padding(padding)) {
             if (!permState.granted) {
                 Surface(
@@ -110,6 +109,7 @@ fun NotificationsSettingsScreen(
                     Divider()
                 }
             }
+        }
         }
     }
 }

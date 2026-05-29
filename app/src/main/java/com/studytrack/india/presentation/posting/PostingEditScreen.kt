@@ -74,9 +74,7 @@ fun PostingEditScreen(
                 modifier = Modifier.fillMaxSize().padding(inner),
                 contentAlignment = Alignment.Center
             ) { CircularProgressIndicator() }
-            return@Scaffold
-        }
-
+        } else {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -136,6 +134,7 @@ fun PostingEditScreen(
                 Spacer(Modifier.height(8.dp))
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
+        }
         }
     }
 }

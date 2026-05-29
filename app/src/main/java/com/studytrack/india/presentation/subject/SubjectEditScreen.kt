@@ -102,9 +102,7 @@ fun SubjectEditScreen(
                 modifier = Modifier.fillMaxSize().padding(inner),
                 contentAlignment = Alignment.Center
             ) { CircularProgressIndicator() }
-            return@Scaffold
-        }
-
+        } else {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -239,6 +237,7 @@ fun SubjectEditScreen(
             }
 
             Spacer(Modifier.height(16.dp))
+        }
         }
     }
 }

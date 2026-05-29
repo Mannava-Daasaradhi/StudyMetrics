@@ -60,8 +60,7 @@ fun HolidayEditScreen(
             Box(modifier = Modifier.fillMaxSize().padding(inner)) {
                 CircularProgressIndicator(modifier = Modifier.padding(24.dp))
             }
-            return@Scaffold
-        }
+        } else {
         Column(
             modifier = Modifier.fillMaxSize().padding(inner).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -96,6 +95,7 @@ fun HolidayEditScreen(
                 Text(it, color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall)
             }
+        }
         }
     }
 }

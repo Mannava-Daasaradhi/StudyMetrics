@@ -103,9 +103,7 @@ fun LogbookEditScreen(
                     Modifier.fillMaxSize().padding(padding),
                     contentAlignment = Alignment.Center
                 ) { CircularProgressIndicator() }
-                return@Scaffold
-            }
-
+            } else {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -209,6 +207,7 @@ fun LogbookEditScreen(
                 }
 
                 Spacer(Modifier.height(24.dp))
+            }
             }
         }
     }

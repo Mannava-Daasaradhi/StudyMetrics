@@ -114,10 +114,7 @@ fun LogbookDetailScreen(
                     Modifier.fillMaxSize().padding(padding),
                     contentAlignment = Alignment.Center
                 ) { CircularProgressIndicator() }
-                return@Scaffold
-            }
-            val entry = state.entry ?: return@Scaffold
-
+            } else state.entry?.let { entry ->
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -173,6 +170,7 @@ fun LogbookDetailScreen(
                         contentScale = ContentScale.Crop
                     )
                 }
+            }
             }
         }
     }

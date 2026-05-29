@@ -75,9 +75,7 @@ fun SlotEditScreen(
                 modifier = Modifier.fillMaxSize().padding(inner),
                 contentAlignment = Alignment.Center
             ) { CircularProgressIndicator() }
-            return@Scaffold
-        }
-
+        } else {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -146,6 +144,7 @@ fun SlotEditScreen(
                 Spacer(Modifier.height(8.dp))
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
+        }
         }
     }
 }

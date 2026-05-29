@@ -78,8 +78,7 @@ fun StudyHistoryScreen(
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
-            return@Scaffold
-        }
+        } else {
         Column(Modifier.fillMaxSize().padding(padding)) {
             Surface(
                 color = MaterialTheme.colorScheme.surfaceVariant,
@@ -150,6 +149,7 @@ fun StudyHistoryScreen(
             ) {
                 DateRangePicker(state = pickerState)
             }
+        }
         }
     }
 }

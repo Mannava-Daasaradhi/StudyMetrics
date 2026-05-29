@@ -92,10 +92,7 @@ fun StudySessionDetailScreen(
                 Modifier.fillMaxSize().padding(padding),
                 contentAlignment = Alignment.Center
             ) { CircularProgressIndicator() }
-            return@Scaffold
-        }
-        val session = state.session ?: return@Scaffold
-
+        } else state.session?.let { session ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -132,6 +129,7 @@ fun StudySessionDetailScreen(
                 )
                 Text(session.notes, style = MaterialTheme.typography.bodyMedium)
             }
+        }
         }
     }
 }

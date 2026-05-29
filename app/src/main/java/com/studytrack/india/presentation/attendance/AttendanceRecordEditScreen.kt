@@ -90,9 +90,7 @@ fun AttendanceRecordEditScreen(
                 Spacer(Modifier.height(32.dp))
                 CircularProgressIndicator()
             }
-            return@Scaffold
-        }
-
+        } else {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -193,6 +191,7 @@ fun AttendanceRecordEditScreen(
             }
 
             Spacer(Modifier.height(24.dp))
+        }
         }
     }
 }

@@ -73,9 +73,7 @@ fun StudySessionScreen(
                 Modifier.fillMaxSize().padding(padding),
                 contentAlignment = Alignment.Center
             ) { CircularProgressIndicator() }
-            return@Scaffold
-        }
-
+        } else {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -98,6 +96,7 @@ fun StudySessionScreen(
                 Spacer(Modifier.height(16.dp))
                 Text(msg, color = MaterialTheme.colorScheme.error)
             }
+        }
         }
     }
 }
