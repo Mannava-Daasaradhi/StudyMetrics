@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.studytrack.india.core.model.PasswordStrength
 import com.studytrack.india.presentation.backup.components.PasswordField
 import com.studytrack.india.presentation.backup.components.PasswordStrengthMeter
 import com.studytrack.india.presentation.logbook.components.SecureScreen
@@ -74,7 +75,9 @@ fun CreateBackupScreen(
                 Spacer(Modifier.height(8.dp))
 
                 Text(
-                    "Choose a strong password to encrypt your backup. You'll need it to restore.",
+                    "This password is the ONLY thing protecting your data once the backup leaves " +
+                        "this device. There is no recovery if you forget it. Use at least 12 characters " +
+                        "with a mix of letters, numbers or symbols — or a 16+ character passphrase.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -91,6 +94,17 @@ fun CreateBackupScreen(
                     strength = state.passwordStrength,
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                if (state.password.isNotEmpty() &&
+                    state.passwordStrength < PasswordStrength.FAIR
+                ) {
+                    Text(
+                        "Not strong enough yet — needs ≥12 characters with at least two of: " +
+                            "lowercase, UPPERCASE, digits, symbols (or a 16+ character passphrase).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
 
                 PasswordField(
                     value = state.confirmPassword,

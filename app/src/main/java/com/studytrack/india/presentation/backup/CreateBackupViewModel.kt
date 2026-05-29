@@ -32,7 +32,7 @@ class CreateBackupViewModel @Inject constructor(
             state.copy(
                 password = password,
                 passwordStrength = passwordValidator.strength(password),
-                canCreate = passwordValidator.meetsMinimum(password) && password == state.confirmPassword,
+                canCreate = passwordValidator.isAcceptable(password) && password == state.confirmPassword,
                 errorMessage = null
             )
         }
@@ -42,7 +42,7 @@ class CreateBackupViewModel @Inject constructor(
         _uiState.update { state ->
             state.copy(
                 confirmPassword = confirm,
-                canCreate = passwordValidator.meetsMinimum(state.password) && state.password == confirm,
+                canCreate = passwordValidator.isAcceptable(state.password) && state.password == confirm,
                 errorMessage = null
             )
         }
@@ -60,7 +60,9 @@ class CreateBackupViewModel @Inject constructor(
                     _events.send(CreateBackupEvent.ShareFile(result.file))
                 }
                 BackupResult.PasswordTooShort ->
-                    _uiState.update { it.copy(step = CreateBackupStep.IDLE, errorMessage = "Password must be at least 8 characters.") }
+                    _uiState.update { it.copy(step = CreateBackupStep.IDLE, errorMessage = "Password must be at least 12 characters.") }
+                BackupResult.PasswordTooWeak ->
+                    _uiState.update { it.copy(step = CreateBackupStep.IDLE, errorMessage = "Password is too weak. Use a mix of letters, numbers or symbols (or a 16+ character passphrase).") }
                 BackupResult.PasswordMismatch ->
                     _uiState.update { it.copy(step = CreateBackupStep.IDLE, errorMessage = "Passwords don't match.") }
                 BackupResult.StorageFull ->
