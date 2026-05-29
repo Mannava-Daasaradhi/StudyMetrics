@@ -30,6 +30,7 @@ import com.studytrack.india.BuildConfig
 import com.studytrack.india.core.model.StudentProfile
 import com.studytrack.india.core.model.WipeResult
 import com.studytrack.india.domain.model.AppSettings
+import com.studytrack.india.domain.model.GeofenceLocation
 import com.studytrack.india.presentation.backup.components.TypeToConfirmDialog
 import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.roundToInt
@@ -53,6 +54,10 @@ fun SettingsScreen(
     var showWipeStep1 by remember { mutableStateOf(false) }
     var showWipeStep2 by remember { mutableStateOf(false) }
     var wipeInProgress by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        viewModel.messages.collectLatest { snackbarHostState.showSnackbar(it) }
+    }
 
     LaunchedEffect(Unit) {
         viewModel.wipeEvents.collectLatest { result ->
@@ -84,8 +89,7 @@ fun SettingsScreen(
             Box(modifier = Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
-            return@Scaffold
-        }
+        } else {
         val settings = state.settings!!
         Column(modifier = Modifier.fillMaxSize().padding(inner).verticalScroll(rememberScrollState())) {
             SectionHeader("Profile")
@@ -119,6 +123,11 @@ fun SettingsScreen(
             IntSliderRow("Geofence radius", settings.geofenceRadiusMeters,
                 AppSettings.MIN_GEOFENCE_RADIUS_METERS, AppSettings.MAX_GEOFENCE_RADIUS_METERS, "m",
                 viewModel::onGeofenceRadiusChanged)
+            CampusGeofenceRow(
+                campus = state.campus,
+                onSet = viewModel::onSetCampusGeofence,
+                onClear = viewModel::onClearCampusGeofence
+            )
 
             Divider()
             SectionHeader("Notifications")
@@ -190,6 +199,7 @@ fun SettingsScreen(
             }
 
             Spacer(modifier = Modifier.height(32.dp))
+        }
         }
     }
 
@@ -346,5 +356,28 @@ private fun SliderRow(label: String, value: Float, min: Float, max: Float, suffi
 private fun IntSliderRow(label: String, value: Int, min: Int, max: Int, suffix: String,
                         onFinished: (Int) -> Unit) {
     SliderRow(label, value.toFloat(), min.toFloat(), max.toFloat(), suffix) { onFinished(it.roundToInt()) }
+}
+
+@Composable
+private fun CampusGeofenceRow(campus: GeofenceLocation?, onSet: () -> Unit, onClear: () -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        Text("Campus geofence", style = MaterialTheme.typography.bodyLarge)
+        Text(
+            if (campus == null)
+                "Not set. One shared geofence that auto-marks whichever class is scheduled now — ideal when all classes are on one campus."
+            else
+                "Set at %.5f, %.5f".format(campus.latitude, campus.longitude),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Row {
+            TextButton(onClick = onSet) {
+                Text(if (campus == null) "Set at current location" else "Update to current location")
+            }
+            if (campus != null) {
+                TextButton(onClick = onClear) { Text("Remove") }
+            }
+        }
+    }
 }
 
