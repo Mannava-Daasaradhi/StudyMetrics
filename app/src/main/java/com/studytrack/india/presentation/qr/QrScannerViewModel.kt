@@ -87,7 +87,7 @@ class QrScannerViewModel @Inject constructor(
                 is QrScanResult.CodeMismatch ->
                     "This QR does not belong to a known subject"
                 is QrScanResult.InvalidPayload ->
-                    "Not a StudyTrack QR code"
+                    "Not a StudyMetrics QR code"
                 is QrScanResult.OutOfPeriod ->
                     "Date is outside the active academic period"
                 is QrScanResult.Error ->

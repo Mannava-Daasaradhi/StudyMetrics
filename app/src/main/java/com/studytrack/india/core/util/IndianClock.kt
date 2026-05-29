@@ -15,7 +15,7 @@ import javax.inject.Singleton
  * Every module obtains LocalDate/LocalTime/ZonedDateTime through this class.
  * Direct use of LocalDate.now(), LocalTime.now(), ZoneId.systemDefault() anywhere else is a bug.
  *
- * Why: StudyTrack India is targeted at Indian students. All academic schedules,
+ * Why: StudyMetrics is targeted at Indian students. All academic schedules,
  * attendance windows, holidays, and notifications are anchored to IST regardless of
  * the device's locale or timezone setting.
  */

@@ -67,7 +67,7 @@ class PdfExporter @Inject constructor(
 
     private fun renderTitlePage(doc: Document, model: AttendancePdfModel) {
         doc.add(
-            Paragraph("StudyTrack India")
+            Paragraph("StudyMetrics")
                 .setBold().setFontSize(24f).setTextAlignment(TextAlignment.CENTER)
         )
         doc.add(

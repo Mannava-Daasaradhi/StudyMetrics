@@ -128,7 +128,7 @@ fun ExportScreen(
             Spacer(Modifier.height(12.dp))
             Text(
                 text = "Files are saved on this device only until you tap Share. " +
-                    "StudyTrack never uploads anything on its own.",
+                    "StudyMetrics never uploads anything on its own.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -199,7 +199,7 @@ private fun launchShareIntent(context: Context, file: ExportFile) {
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = mime
         putExtra(Intent.EXTRA_STREAM, uri)
-        putExtra(Intent.EXTRA_SUBJECT, "StudyTrack — $subject")
+        putExtra(Intent.EXTRA_SUBJECT, "StudyMetrics — $subject")
         putExtra(Intent.EXTRA_TEXT, shareBody(file))
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
@@ -226,6 +226,6 @@ private fun launchOpenIntent(context: Context, file: ExportFile) {
 
 private fun shareBody(file: ExportFile): String {
     val tag = file.exportType?.displayName ?: "Export"
-    return "$tag — StudyTrack India. Generated on " +
+    return "$tag — StudyMetrics. Generated on " +
         file.modifiedAt.toLocalDate().toString() + " IST."
 }

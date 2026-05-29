@@ -80,7 +80,7 @@ fun HomeScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("StudyTrack India") },
+                title = { Text("StudyMetrics") },
                 actions = {
                     IconButton(onClick = viewModel::onSettings) {
                         Icon(Icons.Outlined.Settings, contentDescription = "Settings")
@@ -95,8 +95,7 @@ fun HomeScreen(
                 Modifier.fillMaxSize().padding(padding),
                 contentAlignment = Alignment.Center
             ) { CircularProgressIndicator() }
-            return@Scaffold
-        }
+        } else {
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(vertical = 8.dp),
@@ -178,6 +177,7 @@ fun HomeScreen(
                     onSettings = viewModel::onSettings
                 )
             }
+        }
         }
     }
 }

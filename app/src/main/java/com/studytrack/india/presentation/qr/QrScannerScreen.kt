@@ -139,7 +139,7 @@ private fun PermissionGate(rationale: Boolean, onGrant: () -> Unit) {
     ) {
         Text(
             text = if (rationale)
-                "StudyTrack needs camera access to scan QR codes. " +
+                "StudyMetrics needs camera access to scan QR codes. " +
                 "Frames are processed entirely on-device — nothing is uploaded."
             else
                 "Grant camera access to scan attendance QR codes.",
@@ -161,7 +161,7 @@ private fun PermissionPermanentlyDenied() {
     ) {
         Text(
             text = "Camera permission is permanently denied. Enable it from " +
-                   "Settings → Apps → StudyTrack → Permissions → Camera.",
+                   "Settings → Apps → StudyMetrics → Permissions → Camera.",
             style = MaterialTheme.typography.bodyMedium
         )
     }

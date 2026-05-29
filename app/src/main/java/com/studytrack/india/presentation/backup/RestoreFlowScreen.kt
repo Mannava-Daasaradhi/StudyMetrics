@@ -76,7 +76,7 @@ fun RestoreFlowScreen(
                 when (state.step) {
                     RestoreFlowStep.PICK_FILE -> {
                         Text(
-                            "Pick a backup ZIP file you previously created with StudyTrack.",
+                            "Pick a backup ZIP file you previously created with StudyMetrics.",
                             style = MaterialTheme.typography.bodyMedium
                         )
                         OutlinedButton(

@@ -77,8 +77,7 @@ fun BatteryWalkthroughScreen(
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
-            return@Scaffold
-        }
+        } else {
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(vertical = 12.dp),
@@ -134,7 +133,7 @@ fun BatteryWalkthroughScreen(
                         if (state.status != BatteryOptimizationStatus.IGNORED) {
                             Button(onClick = viewModel::onRequestIgnore,
                                 modifier = Modifier.padding(top = 8.dp)) {
-                                Text("Whitelist StudyTrack")
+                                Text("Whitelist StudyMetrics")
                             }
                         }
                     }
@@ -148,6 +147,7 @@ fun BatteryWalkthroughScreen(
                     )
                 }
             }
+        }
         }
     }
 }

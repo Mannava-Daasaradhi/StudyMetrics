@@ -67,8 +67,8 @@ class RestoreFlowViewModel @Inject constructor(
                         RestoreResult.InvalidZip            -> "That file isn't a valid backup ZIP."
                         RestoreResult.ManifestMissing       -> "Backup manifest is missing."
                         RestoreResult.ManifestUnparseable   -> "Backup manifest could not be read."
-                        RestoreResult.SchemaTooNew          -> "This backup was made with a newer version of StudyTrack. Update the app to restore."
-                        RestoreResult.SchemaTooOld          -> "This backup is from a too-old version. Open the older version of StudyTrack to read it."
+                        RestoreResult.SchemaTooNew          -> "This backup was made with a newer version of StudyMetrics. Update the app to restore."
+                        RestoreResult.SchemaTooOld          -> "This backup is from a too-old version. Open the older version of StudyMetrics to read it."
                         RestoreResult.FileNotFound          -> "File not found."
                         is RestoreResult.Error              -> result.reason.message
                         else                                -> "Failed to read backup."

@@ -35,7 +35,7 @@ object OemInstructionsCatalog {
             subtitle = "MIUI / HyperOS",
             steps = listOf(
                 OemStep(
-                    text = "Open Settings → Apps → Manage apps → StudyTrack India → Autostart. Turn it ON.",
+                    text = "Open Settings → Apps → Manage apps → StudyMetrics → Autostart. Turn it ON.",
                     intentTarget = OemIntentTarget(
                         "com.miui.securitycenter",
                         "com.miui.permcenter.autostart.AutoStartManagementActivity"
@@ -47,12 +47,12 @@ object OemInstructionsCatalog {
                     fallbackIntentAction = "android.settings.APPLICATION_DETAILS_SETTINGS"
                 ),
                 OemStep(
-                    text = "Open the Recents view and tap-and-hold StudyTrack's preview → tap the lock icon. " +
+                    text = "Open the Recents view and tap-and-hold StudyMetrics's preview → tap the lock icon. " +
                            "This prevents MIUI's task killer from sweeping the app.",
                     intentTarget = null
                 ),
                 OemStep(
-                    text = "Settings → Battery → App battery saver → StudyTrack → 'No restrictions'.",
+                    text = "Settings → Battery → App battery saver → StudyMetrics → 'No restrictions'.",
                     intentTarget = OemIntentTarget(
                         "com.miui.powerkeeper",
                         "com.miui.powerkeeper.ui.HiddenAppsConfigActivity"
@@ -68,7 +68,7 @@ object OemInstructionsCatalog {
             steps = listOf(
                 OemStep(
                     text = "Settings → Battery and device care → Battery → Background usage limits → " +
-                           "'Sleeping apps' / 'Deep sleeping apps' — remove StudyTrack if listed.",
+                           "'Sleeping apps' / 'Deep sleeping apps' — remove StudyMetrics if listed.",
                     intentTarget = OemIntentTarget(
                         "com.samsung.android.lool",
                         "com.samsung.android.sm.ui.battery.BatteryActivity"
@@ -76,11 +76,11 @@ object OemInstructionsCatalog {
                     fallbackIntentAction = "android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS"
                 ),
                 OemStep(
-                    text = "Same screen → 'Never sleeping apps' → Add StudyTrack.",
+                    text = "Same screen → 'Never sleeping apps' → Add StudyMetrics.",
                     fallbackIntentAction = "android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS"
                 ),
                 OemStep(
-                    text = "Settings → Apps → StudyTrack → Battery → set to 'Unrestricted'.",
+                    text = "Settings → Apps → StudyMetrics → Battery → set to 'Unrestricted'.",
                     fallbackIntentAction = "android.settings.APPLICATION_DETAILS_SETTINGS"
                 )
             )
@@ -91,7 +91,7 @@ object OemInstructionsCatalog {
             subtitle = "Realme UI / ColorOS",
             steps = listOf(
                 OemStep(
-                    text = "Settings → App management → App list → StudyTrack → Allow auto launch.",
+                    text = "Settings → App management → App list → StudyMetrics → Allow auto launch.",
                     intentTarget = OemIntentTarget(
                         "com.coloros.safecenter",
                         "com.coloros.safecenter.permission.startup.StartupAppListActivity"
@@ -99,7 +99,7 @@ object OemInstructionsCatalog {
                     fallbackIntentAction = "android.settings.APPLICATION_DETAILS_SETTINGS"
                 ),
                 OemStep(
-                    text = "Settings → Battery → App battery management → StudyTrack → " +
+                    text = "Settings → Battery → App battery management → StudyMetrics → " +
                            "Allow background activity + Allow auto-launch.",
                     intentTarget = OemIntentTarget(
                         "com.coloros.oppoguardelf",
@@ -115,7 +115,7 @@ object OemInstructionsCatalog {
             subtitle = "ColorOS",
             steps = listOf(
                 OemStep(
-                    text = "Settings → Privacy → Startup manager → enable StudyTrack.",
+                    text = "Settings → Privacy → Startup manager → enable StudyMetrics.",
                     intentTarget = OemIntentTarget(
                         "com.coloros.safecenter",
                         "com.coloros.safecenter.permission.startup.StartupAppListActivity"
@@ -123,12 +123,12 @@ object OemInstructionsCatalog {
                     fallbackIntentAction = "android.settings.APPLICATION_DETAILS_SETTINGS"
                 ),
                 OemStep(
-                    text = "Settings → Battery → Power saving → App battery management → StudyTrack → " +
+                    text = "Settings → Battery → Power saving → App battery management → StudyMetrics → " +
                            "Allow background activity + Auto launch.",
                     fallbackIntentAction = "android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS"
                 ),
                 OemStep(
-                    text = "Long-press StudyTrack's recent-task card → tap the lock icon.",
+                    text = "Long-press StudyMetrics's recent-task card → tap the lock icon.",
                     intentTarget = null
                 )
             )
@@ -139,7 +139,7 @@ object OemInstructionsCatalog {
             subtitle = "FuntouchOS / OriginOS",
             steps = listOf(
                 OemStep(
-                    text = "Settings → Battery → Background power consumption → StudyTrack → Allow.",
+                    text = "Settings → Battery → Background power consumption → StudyMetrics → Allow.",
                     intentTarget = OemIntentTarget(
                         "com.iqoo.secure",
                         "com.iqoo.secure.ui.phoneoptimize.BgStartUpManager"
@@ -147,7 +147,7 @@ object OemInstructionsCatalog {
                     fallbackIntentAction = "android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS"
                 ),
                 OemStep(
-                    text = "Settings → More settings → Permission manager → Autostart → enable StudyTrack.",
+                    text = "Settings → More settings → Permission manager → Autostart → enable StudyMetrics.",
                     intentTarget = OemIntentTarget(
                         "com.vivo.permissionmanager",
                         "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"
@@ -162,15 +162,15 @@ object OemInstructionsCatalog {
             subtitle = "OxygenOS",
             steps = listOf(
                 OemStep(
-                    text = "Settings → Battery → Battery optimization → StudyTrack → Don't optimize.",
+                    text = "Settings → Battery → Battery optimization → StudyMetrics → Don't optimize.",
                     fallbackIntentAction = "android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS"
                 ),
                 OemStep(
-                    text = "Settings → Apps → StudyTrack → Battery → Allow background activity.",
+                    text = "Settings → Apps → StudyMetrics → Battery → Allow background activity.",
                     fallbackIntentAction = "android.settings.APPLICATION_DETAILS_SETTINGS"
                 ),
                 OemStep(
-                    text = "Settings → Apps → Special access → Auto-launch → enable StudyTrack.",
+                    text = "Settings → Apps → Special access → Auto-launch → enable StudyMetrics.",
                     intentTarget = OemIntentTarget(
                         "com.oneplus.security",
                         "com.oneplus.security.chainlaunch.view.ChainLaunchAppListActivity"
@@ -185,11 +185,11 @@ object OemInstructionsCatalog {
             subtitle = "My UX (close-to-stock)",
             steps = listOf(
                 OemStep(
-                    text = "Settings → Battery → Battery optimization → StudyTrack → Don't optimize.",
+                    text = "Settings → Battery → Battery optimization → StudyMetrics → Don't optimize.",
                     fallbackIntentAction = "android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS"
                 ),
                 OemStep(
-                    text = "Settings → Apps → StudyTrack → Mobile data and Wi-Fi → Background data ON.",
+                    text = "Settings → Apps → StudyMetrics → Mobile data and Wi-Fi → Background data ON.",
                     fallbackIntentAction = "android.settings.APPLICATION_DETAILS_SETTINGS"
                 )
             )
@@ -200,11 +200,11 @@ object OemInstructionsCatalog {
             subtitle = "Nothing OS",
             steps = listOf(
                 OemStep(
-                    text = "Settings → Battery → Battery optimization → StudyTrack → Don't optimize.",
+                    text = "Settings → Battery → Battery optimization → StudyMetrics → Don't optimize.",
                     fallbackIntentAction = "android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS"
                 ),
                 OemStep(
-                    text = "Settings → Apps → StudyTrack → Battery → Unrestricted.",
+                    text = "Settings → Apps → StudyMetrics → Battery → Unrestricted.",
                     fallbackIntentAction = "android.settings.APPLICATION_DETAILS_SETTINGS"
                 )
             )
@@ -215,7 +215,7 @@ object OemInstructionsCatalog {
             subtitle = "Stock Android",
             steps = listOf(
                 OemStep(
-                    text = "Settings → Battery → Battery optimization → StudyTrack → Don't optimize.",
+                    text = "Settings → Battery → Battery optimization → StudyMetrics → Don't optimize.",
                     fallbackIntentAction = "android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS"
                 ),
                 OemStep(
@@ -231,11 +231,11 @@ object OemInstructionsCatalog {
             subtitle = "HiOS / XOS (Tecno / Infinix)",
             steps = listOf(
                 OemStep(
-                    text = "Settings → Battery → Battery saver mode → Whitelist → add StudyTrack.",
+                    text = "Settings → Battery → Battery saver mode → Whitelist → add StudyMetrics.",
                     fallbackIntentAction = "android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS"
                 ),
                 OemStep(
-                    text = "Settings → Apps → StudyTrack → Auto-start → enable.",
+                    text = "Settings → Apps → StudyMetrics → Auto-start → enable.",
                     intentTarget = OemIntentTarget(
                         "com.transsion.phonemanager",
                         "com.itel.autobootmanager.activity.AutoBootMgrActivity"
@@ -250,18 +250,18 @@ object OemInstructionsCatalog {
             subtitle = "Generic Android",
             steps = listOf(
                 OemStep(
-                    text = "Settings → Battery → Battery optimization → StudyTrack → Don't optimize. " +
+                    text = "Settings → Battery → Battery optimization → StudyMetrics → Don't optimize. " +
                            "(Path may vary on your device — search Settings for 'battery optimization' " +
                            "if the menu name differs.)",
                     fallbackIntentAction = "android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS"
                 ),
                 OemStep(
-                    text = "Settings → Apps → StudyTrack → Battery → Unrestricted (if available).",
+                    text = "Settings → Apps → StudyMetrics → Battery → Unrestricted (if available).",
                     fallbackIntentAction = "android.settings.APPLICATION_DETAILS_SETTINGS"
                 ),
                 OemStep(
                     text = "If your phone has an 'auto-start manager' or 'autostart permission' screen " +
-                           "(common on Chinese OEMs), enable StudyTrack there too.",
+                           "(common on Chinese OEMs), enable StudyMetrics there too.",
                     intentTarget = null
                 )
             )

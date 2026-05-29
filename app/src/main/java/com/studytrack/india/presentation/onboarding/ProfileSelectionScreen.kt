@@ -30,7 +30,7 @@ fun ProfileSelectionScreen(
         viewModel.navigateToHome.collectLatest { onOnboardingComplete() }
     }
 
-    Scaffold(topBar = { CenterAlignedTopAppBar(title = { Text("Welcome to StudyTrack") }) }) { inner ->
+    Scaffold(topBar = { CenterAlignedTopAppBar(title = { Text("Welcome to StudyMetrics") }) }) { inner ->
         Column(
             modifier = Modifier.fillMaxSize().padding(inner).padding(horizontal = 24.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
