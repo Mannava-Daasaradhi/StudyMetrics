@@ -25,6 +25,7 @@ import com.studytrack.india.domain.usecase.home.CalculateAtRiskCountUseCase
 import com.studytrack.india.domain.usecase.home.CheckBatteryOptimizationUseCase
 import com.studytrack.india.domain.usecase.home.ObserveTodayScheduleUseCase
 import com.studytrack.india.domain.usecase.home.ObserveUpcomingIasUseCase
+import com.studytrack.india.domain.usecase.period.GetActivePeriodUseCase
 import com.studytrack.india.domain.usecase.study.CalculateDailyStudyMinutesUseCase
 import com.studytrack.india.domain.usecase.study.ObserveStudySessionStateUseCase
 import com.studytrack.india.domain.usecase.subject.GetAllSubjectsForActivePeriodUseCase
@@ -47,6 +48,7 @@ import javax.inject.Inject
 class HomeViewModel @Inject constructor(
     private val appSettings: AppSettingsRepository,
     private val getActiveSubjects: GetAllSubjectsForActivePeriodUseCase,
+    private val getActivePeriod: GetActivePeriodUseCase,
     private val attendanceRepo: AttendanceRecordRepository,
     private val observeSchedule: ObserveTodayScheduleUseCase,
     private val observeUpcomingIas: ObserveUpcomingIasUseCase,
@@ -114,6 +116,13 @@ class HomeViewModel @Inject constructor(
                 }
             } catch (t: Throwable) {
                 crashReporter.recordCrash(t, "HomeViewModel.subjects")
+            }
+        }
+
+        // Active period — drives the first-run setup checklist on Home.
+        viewModelScope.launch {
+            getActivePeriod().collectLatest { period ->
+                _state.update { it.copy(hasActivePeriod = period != null) }
             }
         }
 

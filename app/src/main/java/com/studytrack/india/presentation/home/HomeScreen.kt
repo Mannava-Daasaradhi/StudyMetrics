@@ -37,6 +37,7 @@ import com.studytrack.india.presentation.home.components.BatteryBanner
 import com.studytrack.india.presentation.home.components.GreetingCard
 import com.studytrack.india.presentation.home.components.PillarProgressRow
 import com.studytrack.india.presentation.home.components.QuickActionsList
+import com.studytrack.india.presentation.home.components.SetupChecklistCard
 import com.studytrack.india.presentation.home.components.SubjectQuickCard
 import com.studytrack.india.presentation.home.components.TodayScheduleSection
 import com.studytrack.india.presentation.study.components.ResumeSessionBanner
@@ -135,6 +136,19 @@ fun HomeScreen(
                     atRiskCount = state.atRiskCount,
                     upcomingIas = state.upcomingIas
                 )
+            }
+
+            // First-run guided setup — until the user has an active period AND subjects.
+            if (!state.hasActivePeriod || state.subjects.isEmpty()) {
+                item("setup-checklist") {
+                    SetupChecklistCard(
+                        hasActivePeriod = state.hasActivePeriod,
+                        hasSubjects = state.subjects.isNotEmpty(),
+                        isMedical = state.studentProfile == StudentProfile.MEDICAL,
+                        onSetUpPeriod = viewModel::onPeriods,
+                        onAddSubjects = viewModel::onSubjects
+                    )
+                }
             }
 
             item("schedule") {

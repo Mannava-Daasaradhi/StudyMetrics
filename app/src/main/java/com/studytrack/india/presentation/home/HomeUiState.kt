@@ -13,6 +13,7 @@ import com.studytrack.india.domain.usecase.attendance.CurrentClass
 data class HomeUiState(
     val isLoading: Boolean = true,
     val studentProfile: StudentProfile = StudentProfile.ENGINEERING,
+    val hasActivePeriod: Boolean = true,
     val greetingName: String = "",
     val dailyStudyMinutes: Int = 0,
     val atRiskCount: Int = 0,
