@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Rule #2 — offline-only by architecture. play-services-location and ML Kit
+         barcode-scanning transitively merge INTERNET + ACCESS_NETWORK_STATE into the
+         final manifest; strip them so the installed APK has NO network capability.
+         The bundled ML Kit model and on-device geofence registration both work
+         without network access. Verified clean via the merged manifest. -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 
     <!-- Module 10 — QR Code Scanning -->
     <uses-permission android:name="android.permission.CAMERA" />
@@ -38,7 +47,7 @@
 
     <application
         android:name=".StudyTrackApp"
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
@@ -46,8 +55,7 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.StudyTrack"
-        tools:targetApi="31"
-        xmlns:tools="http://schemas.android.com/tools">
+        tools:targetApi="31">
 
         <!-- WorkManagerInitializer opt-out: Hilt's HiltWorkerFactory must win
              before the first worker fires. The default no-op factory is

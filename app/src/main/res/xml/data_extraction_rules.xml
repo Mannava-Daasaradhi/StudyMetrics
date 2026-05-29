@@ -1,11 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- allowBackup is false in AndroidManifest. These rules are a defense-in-depth
+     backstop: even if backup is ever re-enabled, NO app data (encrypted DB, prefs,
+     or files) may be uploaded to cloud backup or transferred device-to-device.
+     Medical data leaves the device only via the explicit, password-encrypted
+     Module 17 export. Restore via cloud would also be unreadable anyway — the
+     SQLCipher key lives in the device Keystore and is never backed up. -->
 <data-extraction-rules>
     <cloud-backup>
-        <include domain="database" path="."/>
-        <include domain="sharedpref" path="."/>
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="file" path="." />
     </cloud-backup>
     <device-transfer>
-        <include domain="database" path="."/>
-        <include domain="sharedpref" path="."/>
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="file" path="." />
     </device-transfer>
 </data-extraction-rules>
