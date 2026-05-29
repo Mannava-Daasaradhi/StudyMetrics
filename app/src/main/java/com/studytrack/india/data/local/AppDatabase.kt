@@ -36,6 +36,7 @@ import com.studytrack.india.data.local.entity.StudySessionEntity
 import com.studytrack.india.data.local.migration.MIGRATION_8_9
 import com.studytrack.india.data.local.migration.MIGRATION_9_10
 import com.studytrack.india.data.local.migration.MIGRATION_10_11
+import com.studytrack.india.data.local.migration.MIGRATION_11_12
 
 @Database(
     entities = [
@@ -71,7 +72,7 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         const val NAME: String = "studytrack.db"
-        const val VERSION: Int = 11
+        const val VERSION: Int = 12
 
         val MIGRATIONS: Array<Migration> = arrayOf(
             MIGRATION_1_2,
@@ -83,7 +84,8 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_7_8,
             MIGRATION_8_9,
             MIGRATION_9_10,
-            MIGRATION_10_11
+            MIGRATION_10_11,
+            MIGRATION_11_12
         )
     }
 }

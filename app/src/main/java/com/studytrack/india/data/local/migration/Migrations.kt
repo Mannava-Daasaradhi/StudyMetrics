@@ -250,3 +250,37 @@ val MIGRATION_10_11: Migration = object : Migration(10, 11) {
         )
     }
 }
+
+/**
+ * Make `geofence_locations.subjectId` nullable so a single campus-wide geofence
+ * (subjectId IS NULL) can resolve the current class from the timetable on entry.
+ * SQLite can't relax NOT NULL via ALTER, so recreate the table and copy rows.
+ */
+val MIGRATION_11_12: Migration = object : Migration(11, 12) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `geofence_locations_new` (
+                `id` INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                `subjectId` INTEGER,
+                `name` TEXT NOT NULL,
+                `latitude` REAL NOT NULL,
+                `longitude` REAL NOT NULL,
+                `createdAt` INTEGER NOT NULL,
+                FOREIGN KEY(`subjectId`) REFERENCES `subjects`(`id`)
+                    ON UPDATE NO ACTION ON DELETE CASCADE
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            INSERT INTO `geofence_locations_new` (`id`, `subjectId`, `name`, `latitude`, `longitude`, `createdAt`)
+            SELECT `id`, `subjectId`, `name`, `latitude`, `longitude`, `createdAt` FROM `geofence_locations`
+            """.trimIndent()
+        )
+        db.execSQL("DROP TABLE `geofence_locations`")
+        db.execSQL("ALTER TABLE `geofence_locations_new` RENAME TO `geofence_locations`")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_geofence_locations_subjectId` ON `geofence_locations` (`subjectId`)")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_geofence_locations_subjectId_name` ON `geofence_locations` (`subjectId`, `name`)")
+    }
+}

@@ -21,7 +21,8 @@ class UpdateGeofenceLocationUseCase @Inject constructor(
         if (trimmed.isEmpty()) return GeofenceSaveResult.NameRequired
         if (abs(latitude) > 90.0 || latitude.isNaN()) return GeofenceSaveResult.InvalidLatitude
         if (abs(longitude) > 180.0 || longitude.isNaN()) return GeofenceSaveResult.InvalidLongitude
-        if (repo.existsByName(existing.subjectId, trimmed, excludeId = id)) return GeofenceSaveResult.DuplicateName
+        val subjId = existing.subjectId
+        if (subjId != null && repo.existsByName(subjId, trimmed, excludeId = id)) return GeofenceSaveResult.DuplicateName
         return try {
             repo.update(existing.copy(name = trimmed, latitude = latitude, longitude = longitude))
             registerAll()

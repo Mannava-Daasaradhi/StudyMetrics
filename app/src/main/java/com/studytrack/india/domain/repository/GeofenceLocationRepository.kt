@@ -10,6 +10,12 @@ interface GeofenceLocationRepository {
     suspend fun getBySubject(subjectId: Long): List<GeofenceLocation>
     fun observeAll(): Flow<List<GeofenceLocation>>
     suspend fun getAll(): List<GeofenceLocation>
+    /** The single campus-wide geofence (subjectId == null), or null if none set. */
+    fun observeCampus(): Flow<GeofenceLocation?>
+    suspend fun getCampus(): GeofenceLocation?
+    /** Replaces any existing campus geofence with a new one; returns its id. */
+    suspend fun setCampus(name: String, latitude: Double, longitude: Double): Long
+    suspend fun deleteCampus()
     suspend fun existsByName(subjectId: Long, name: String, excludeId: Long = 0): Boolean
     suspend fun create(location: GeofenceLocation): Long
     suspend fun update(location: GeofenceLocation)

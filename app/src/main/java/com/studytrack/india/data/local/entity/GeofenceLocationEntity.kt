@@ -23,7 +23,7 @@ import androidx.room.PrimaryKey
 )
 data class GeofenceLocationEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    @ColumnInfo(name = "subjectId") val subjectId: Long,
+    @ColumnInfo(name = "subjectId") val subjectId: Long?,
     @ColumnInfo(name = "name") val name: String,
     @ColumnInfo(name = "latitude") val latitude: Double,
     @ColumnInfo(name = "longitude") val longitude: Double,

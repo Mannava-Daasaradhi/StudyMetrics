@@ -34,6 +34,29 @@ class GeofenceLocationRepositoryImpl @Inject constructor(
     override suspend fun getAll(): List<GeofenceLocation> =
         dao.getAll().map { it.toDomain() }
 
+    override fun observeCampus(): Flow<GeofenceLocation?> =
+        dao.observeCampus().map { it?.toDomain() }
+
+    override suspend fun getCampus(): GeofenceLocation? =
+        dao.getCampus()?.toDomain()
+
+    override suspend fun setCampus(name: String, latitude: Double, longitude: Double): Long {
+        val now = clock.now().toInstant().toEpochMilli()
+        dao.deleteCampus()
+        return dao.insert(
+            GeofenceLocationEntity(
+                id = 0,
+                subjectId = null,
+                name = name.trim(),
+                latitude = latitude,
+                longitude = longitude,
+                createdAt = now
+            )
+        )
+    }
+
+    override suspend fun deleteCampus() = dao.deleteCampus()
+
     override suspend fun existsByName(subjectId: Long, name: String, excludeId: Long): Boolean =
         dao.existsByName(subjectId, name.trim(), excludeId)
 

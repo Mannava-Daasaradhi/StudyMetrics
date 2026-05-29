@@ -29,6 +29,16 @@ interface GeofenceLocationDao {
     @Query("SELECT * FROM geofence_locations ORDER BY subjectId ASC, name ASC")
     suspend fun getAll(): List<GeofenceLocationEntity>
 
+    // Campus geofence = not tied to a subject (subjectId IS NULL). At most one is kept.
+    @Query("SELECT * FROM geofence_locations WHERE subjectId IS NULL ORDER BY id ASC LIMIT 1")
+    fun observeCampus(): Flow<GeofenceLocationEntity?>
+
+    @Query("SELECT * FROM geofence_locations WHERE subjectId IS NULL ORDER BY id ASC LIMIT 1")
+    suspend fun getCampus(): GeofenceLocationEntity?
+
+    @Query("DELETE FROM geofence_locations WHERE subjectId IS NULL")
+    suspend fun deleteCampus()
+
     @Query("SELECT EXISTS(SELECT 1 FROM geofence_locations WHERE subjectId = :subjectId AND LOWER(name) = LOWER(:name) AND id != :excludeId)")
     suspend fun existsByName(subjectId: Long, name: String, excludeId: Long): Boolean
 

@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class GeofenceLocationDto(
     val id: Long,
-    val subjectId: Long,
+    val subjectId: Long? = null,
     val name: String,
     val latitude: Double,
     val longitude: Double,
