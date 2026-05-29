@@ -8,6 +8,7 @@ import com.studytrack.india.core.model.UpcomingIa
 import com.studytrack.india.domain.model.AttendanceSummary
 import com.studytrack.india.domain.model.PillarSummary
 import com.studytrack.india.domain.model.Subject
+import com.studytrack.india.domain.usecase.attendance.CurrentClass
 
 data class HomeUiState(
     val isLoading: Boolean = true,
@@ -25,6 +26,10 @@ data class HomeUiState(
     val sessionElapsedMs: Long = 0L,
     val batteryStatus: BatteryOptimizationStatus = BatteryOptimizationStatus.UNKNOWN,
     val batteryBannerDismissed: Boolean = false,
+    // Manual attendance: when several classes overlap the window, ask the user to pick one.
+    val markChoices: List<CurrentClass> = emptyList(),
+    // Confirm dialog for the "mark all today's classes" batch action.
+    val showMarkAllConfirm: Boolean = false,
     val errorMessage: String? = null
 )
 

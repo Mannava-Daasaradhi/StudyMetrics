@@ -3,14 +3,24 @@ package com.studytrack.india.presentation.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.studytrack.india.core.debug.CrashReporter
+import com.studytrack.india.core.model.AttendanceStatus
+import com.studytrack.india.core.model.MarkedSource
 import com.studytrack.india.core.model.StudentProfile
 import com.studytrack.india.core.model.StudySessionState
+import com.studytrack.india.core.model.TodayScheduleItem
 import com.studytrack.india.core.util.IndianClock
 import com.studytrack.india.domain.repository.AppSettingsRepository
 import com.studytrack.india.domain.repository.AttendanceRecordRepository
 import com.studytrack.india.domain.repository.LogbookEntryRepository
+import com.studytrack.india.domain.usecase.attendance.AttendanceSaveResult
 import com.studytrack.india.domain.usecase.attendance.CalculatePillarAttendanceUseCase
 import com.studytrack.india.domain.usecase.attendance.CalculateSubjectAttendanceUseCase
+import com.studytrack.india.domain.usecase.attendance.CurrentClass
+import com.studytrack.india.domain.usecase.attendance.MarkAllTodayResult
+import com.studytrack.india.domain.usecase.attendance.MarkAllTodayUseCase
+import com.studytrack.india.domain.usecase.attendance.MarkAttendanceUseCase
+import com.studytrack.india.domain.usecase.attendance.MarkCurrentClassUseCase
+import com.studytrack.india.domain.usecase.attendance.MarkCurrentResult
 import com.studytrack.india.domain.usecase.home.CalculateAtRiskCountUseCase
 import com.studytrack.india.domain.usecase.home.CheckBatteryOptimizationUseCase
 import com.studytrack.india.domain.usecase.home.ObserveTodayScheduleUseCase
@@ -47,6 +57,9 @@ class HomeViewModel @Inject constructor(
     private val calcPillarAttendance: CalculatePillarAttendanceUseCase,
     private val logbookRepo: LogbookEntryRepository,
     private val checkBattery: CheckBatteryOptimizationUseCase,
+    private val markCurrentClass: MarkCurrentClassUseCase,
+    private val markAllToday: MarkAllTodayUseCase,
+    private val markAttendance: MarkAttendanceUseCase,
     private val clock: IndianClock,
     private val crashReporter: CrashReporter
 ) : ViewModel() {
@@ -192,4 +205,82 @@ class HomeViewModel @Inject constructor(
     fun onHolidays() = _events.trySend(HomeEvent.NavigateToHolidays)
     fun onPeriods() = _events.trySend(HomeEvent.NavigateToPeriods)
     fun onSettings() = _events.trySend(HomeEvent.NavigateToSettings)
+
+    // --- Manual attendance (timetable-driven) -------------------------------
+
+    /** Tap a Today row → mark that specific slot Present (MANUAL). */
+    fun onMarkSlot(item: TodayScheduleItem) {
+        viewModelScope.launch {
+            val r = runCatching {
+                markAttendance(
+                    subjectId = item.subject.id, date = clock.today(), slotId = item.slot.id,
+                    postingId = null, status = AttendanceStatus.PRESENT, hoursAttended = null,
+                    markedSource = MarkedSource.MANUAL, notes = null
+                )
+            }.getOrElse { AttendanceSaveResult.Error(it.message ?: "Error") }
+            _events.trySend(
+                HomeEvent.ShowMessage(
+                    when (r) {
+                        is AttendanceSaveResult.Success -> "Marked present: ${item.subject.name}"
+                        is AttendanceSaveResult.DuplicateRecord -> "${item.subject.name} already marked today"
+                        is AttendanceSaveResult.Error -> "Couldn't mark: ${r.message}"
+                        else -> "Couldn't mark ${item.subject.name}"
+                    }
+                )
+            )
+        }
+    }
+
+    /** One-tap: mark whichever class the timetable says is on now. */
+    fun onMarkCurrentClass() {
+        viewModelScope.launch {
+            when (val r = runCatching { markCurrentClass() }
+                .getOrElse { MarkCurrentResult.Error(it.message ?: "Error") }) {
+                is MarkCurrentResult.Marked -> emitMsg("Marked present: ${r.subjectName}")
+                is MarkCurrentResult.NeedsChoice -> _state.update { it.copy(markChoices = r.candidates) }
+                MarkCurrentResult.NoClassNow -> emitMsg("No class scheduled right now")
+                MarkCurrentResult.Holiday -> emitMsg("Today is a holiday")
+                MarkCurrentResult.AlreadyMarked -> emitMsg("Already marked")
+                is MarkCurrentResult.Error -> emitMsg("Couldn't mark: ${r.message}")
+            }
+        }
+    }
+
+    fun onPickCurrentClass(choice: CurrentClass) {
+        _state.update { it.copy(markChoices = emptyList()) }
+        viewModelScope.launch {
+            when (val r = runCatching { markCurrentClass.markChosen(choice) }
+                .getOrElse { MarkCurrentResult.Error(it.message ?: "Error") }) {
+                is MarkCurrentResult.Marked -> emitMsg("Marked present: ${r.subjectName}")
+                MarkCurrentResult.AlreadyMarked -> emitMsg("Already marked")
+                is MarkCurrentResult.Error -> emitMsg("Couldn't mark: ${r.message}")
+                else -> {}
+            }
+        }
+    }
+
+    fun onDismissChoices() = _state.update { it.copy(markChoices = emptyList()) }
+
+    fun onMarkAllTodayClick() = _state.update { it.copy(showMarkAllConfirm = true) }
+    fun onDismissMarkAll() = _state.update { it.copy(showMarkAllConfirm = false) }
+
+    fun onConfirmMarkAllToday() {
+        _state.update { it.copy(showMarkAllConfirm = false) }
+        viewModelScope.launch {
+            val r = runCatching { markAllToday() }.getOrElse { MarkAllTodayResult.Done(0, 0) }
+            emitMsg(
+                when (r) {
+                    is MarkAllTodayResult.Done ->
+                        if (r.marked == 0 && r.skipped == 0) "Nothing to mark"
+                        else "Marked ${r.marked} present" + if (r.skipped > 0) " · ${r.skipped} skipped" else ""
+                    MarkAllTodayResult.Holiday -> "Today is a holiday"
+                    MarkAllTodayResult.NoClassesToday -> "No classes scheduled today"
+                }
+            )
+        }
+    }
+
+    private fun emitMsg(text: String) {
+        _events.trySend(HomeEvent.ShowMessage(text))
+    }
 }

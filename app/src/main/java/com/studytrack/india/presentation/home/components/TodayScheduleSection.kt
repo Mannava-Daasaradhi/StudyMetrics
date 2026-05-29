@@ -1,5 +1,6 @@
 package com.studytrack.india.presentation.home.components
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -8,6 +9,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -17,13 +19,27 @@ import com.studytrack.india.core.model.TodayScheduleItem
 import com.studytrack.india.core.util.IstFormatters
 
 @Composable
-fun TodayScheduleSection(items: List<TodayScheduleItem>) {
+fun TodayScheduleSection(
+    items: List<TodayScheduleItem>,
+    onMarkSlot: (TodayScheduleItem) -> Unit = {},
+    onMarkCurrent: () -> Unit = {},
+    onMarkAll: () -> Unit = {}
+) {
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-        Text(
-            "Today",
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(bottom = 8.dp, start = 4.dp)
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "Today",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f).padding(start = 4.dp)
+            )
+            if (items.isNotEmpty()) {
+                TextButton(onClick = onMarkCurrent) { Text("Mark current") }
+                TextButton(onClick = onMarkAll) { Text("Mark all") }
+            }
+        }
         if (items.isEmpty()) {
             Text(
                 "No classes scheduled today.",
@@ -31,11 +47,11 @@ fun TodayScheduleSection(items: List<TodayScheduleItem>) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 4.dp)
             )
-            return@Column
-        }
-        items.forEach { item ->
+        } else items.forEach { item ->
             Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                modifier = Modifier.fillMaxWidth()
+                    .clickable { onMarkSlot(item) }
+                    .padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {

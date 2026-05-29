@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -19,6 +20,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -136,7 +138,12 @@ fun HomeScreen(
             }
 
             item("schedule") {
-                TodayScheduleSection(items = state.todaySchedule)
+                TodayScheduleSection(
+                    items = state.todaySchedule,
+                    onMarkSlot = viewModel::onMarkSlot,
+                    onMarkCurrent = viewModel::onMarkCurrentClass,
+                    onMarkAll = viewModel::onMarkAllTodayClick
+                )
             }
 
             if (state.studentProfile == StudentProfile.MEDICAL
@@ -179,5 +186,47 @@ fun HomeScreen(
             }
         }
         }
+    }
+
+    // Overlap picker — when several classes fall within the window, ask which one.
+    if (state.markChoices.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = viewModel::onDismissChoices,
+            title = { Text("Which class are you in?") },
+            text = {
+                Column {
+                    state.markChoices.forEach { choice ->
+                        TextButton(
+                            onClick = { viewModel.onPickCurrentClass(choice) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                "${choice.subject.name} · ${choice.slot.startTime}",
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = viewModel::onDismissChoices) { Text("Cancel") }
+            }
+        )
+    }
+
+    // Batch confirm for "mark all today's classes".
+    if (state.showMarkAllConfirm) {
+        AlertDialog(
+            onDismissRequest = viewModel::onDismissMarkAll,
+            title = { Text("Mark all today's classes?") },
+            text = { Text("Marks every class scheduled today as Present. Already-marked classes are left unchanged.") },
+            confirmButton = {
+                TextButton(onClick = viewModel::onConfirmMarkAllToday) { Text("Mark all present") }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::onDismissMarkAll) { Text("Cancel") }
+            }
+        )
     }
 }
