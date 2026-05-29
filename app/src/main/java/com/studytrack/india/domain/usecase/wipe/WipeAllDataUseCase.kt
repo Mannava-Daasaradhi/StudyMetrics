@@ -76,10 +76,14 @@ class WipeAllDataUseCase @Inject constructor(
         runStep("holidays", failedSteps) { holidayRepo.deleteAll() }
         runStep("academic_periods", failedSteps) { academicPeriodRepo.deleteAll() }
 
-        // Wipe files — photos, exports, backup staging (NOT the backups/ dir)
+        // Wipe ALL filesDir contents (rule #13 / DPDP §13 right-to-erase): photos, exports,
+        // backup staging, the backups/ dir itself, and crash logs. The dialog promises
+        // "every byte of your study data on this device is gone" — including the encrypted
+        // backup ZIP, which otherwise still holds a full copy of the user's data.
         runStep("photos", failedSteps) { photoStorage.wipeAll() }
         runStep("exports", failedSteps) { exportPaths.wipeAll() }
         runStep("backup_staging", failedSteps) { backupPaths.wipeStaging() }
+        runStep("backups", failedSteps) { backupPaths.wipeBackups() }
 
         // Reset settings last (so error recovery can detect an incomplete wipe)
         runStep("settings_reset", failedSteps) { appSettingsRepo.reset() }
@@ -87,6 +91,10 @@ class WipeAllDataUseCase @Inject constructor(
         // Module 18 — delete Keystore alias + .db file after clearAllTables.
         // The next launch generates a fresh AES key and a fresh encrypted DB.
         runStep("encryption_key", failedSteps) { resetDbEncryptionKey() }
+
+        // Crash logs LAST: any crash recorded by runStep() during the wipe above is also
+        // purged, so no diagnostic data survives the erase.
+        runStep("crash_logs", failedSteps) { crashReporter.clearAllLogs() }
 
         if (failedSteps.isEmpty()) WipeResult.Success
         else WipeResult.PartialSuccess(failedSteps = failedSteps)

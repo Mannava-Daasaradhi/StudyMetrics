@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.studytrack.india.core.debug.CrashReporter
 import com.studytrack.india.domain.repository.AppSettingsRepository
+import com.studytrack.india.domain.repository.AttendanceRecordRepository
 import com.studytrack.india.domain.repository.ClassSlotRepository
 import com.studytrack.india.domain.repository.ClinicalPostingRepository
 import com.studytrack.india.domain.repository.GeofenceLocationRepository
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
@@ -32,6 +34,7 @@ import javax.inject.Inject
 class SubjectDetailViewModel @Inject constructor(
     private val subjectRepo: SubjectRepository,
     private val slotRepo: ClassSlotRepository,
+    private val attendanceRepo: AttendanceRecordRepository,
     private val postingRepo: ClinicalPostingRepository,
     private val geofenceRepo: GeofenceLocationRepository,
     private val qrRepo: SubjectQrCodeRepository,
@@ -74,10 +77,18 @@ class SubjectDetailViewModel @Inject constructor(
                 crashReporter.recordCrash(t, "SubjectDetailViewModel.subject id=$subjectId")
             }
         }
+        // Why combine(): recompute the attendance summary reactively whenever the subject's
+        // attendance records OR slots change, so marking attendance elsewhere and returning
+        // here shows fresh %/max (previously computed once in init → stale on resume).
         viewModelScope.launch {
             try {
-                val summary = runCatching { calcAttendance(subjectId) }.getOrNull()
-                _state.update { it.copy(attendanceSummary = summary) }
+                combine(
+                    attendanceRepo.observeBySubject(subjectId),
+                    slotRepo.observeBySubject(subjectId)
+                ) { _, _ -> }.collectLatest {
+                    val summary = runCatching { calcAttendance(subjectId) }.getOrNull()
+                    _state.update { it.copy(attendanceSummary = summary) }
+                }
             } catch (t: Throwable) {
                 crashReporter.recordCrash(t, "SubjectDetailViewModel.attendance")
             }

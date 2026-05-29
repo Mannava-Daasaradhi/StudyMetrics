@@ -98,7 +98,7 @@ class ObserveTodayScheduleUseCaseTest {
             override fun observeAll(): Flow<List<ClassSlot>> = flowOf(slots)
             override fun observeById(id: Long): Flow<ClassSlot?> = flowOf(null)
             override suspend fun getById(id: Long): ClassSlot? = null
-            override fun observeByDay(dayOfWeek: DayOfWeek): Flow<List<ClassSlot>> = flowOf(emptyList())
+            override fun observeByDay(dayOfWeek: DayOfWeek): Flow<List<ClassSlot>> = flowOf(slots.filter { it.dayOfWeek == dayOfWeek })
             override fun observeCountBySubject(subjectId: Long): Flow<Int> = flowOf(0)
             override suspend fun create(slot: ClassSlot): Long = 0L
             override suspend fun update(slot: ClassSlot) = Unit
@@ -114,7 +114,7 @@ class ObserveTodayScheduleUseCaseTest {
             override fun observeInRange(start: LocalDate, end: LocalDate): Flow<List<AttendanceRecord>> = flowOf(emptyList())
             override fun observeBySubjectInRange(subjectId: Long, startInclusive: LocalDate, endInclusive: LocalDate): Flow<List<AttendanceRecord>> = flowOf(emptyList())
             override suspend fun getBySubjectInRange(subjectId: Long, startInclusive: LocalDate, endInclusive: LocalDate): List<AttendanceRecord> = emptyList()
-            override fun observeByDay(date: LocalDate): Flow<List<AttendanceRecord>> = flowOf(emptyList())
+            override fun observeByDay(date: LocalDate): Flow<List<AttendanceRecord>> = flowOf(listOfNotNull(existingRecord))
             override fun observeById(id: Long): Flow<AttendanceRecord?> = flowOf(null)
             override suspend fun getById(id: Long): AttendanceRecord? = null
             override suspend fun findExisting(subjectId: Long, date: LocalDate, slotId: Long?, postingId: Long?): AttendanceRecord? = existingRecord

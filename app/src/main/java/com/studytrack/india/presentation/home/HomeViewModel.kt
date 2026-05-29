@@ -7,6 +7,7 @@ import com.studytrack.india.core.model.StudentProfile
 import com.studytrack.india.core.model.StudySessionState
 import com.studytrack.india.core.util.IndianClock
 import com.studytrack.india.domain.repository.AppSettingsRepository
+import com.studytrack.india.domain.repository.AttendanceRecordRepository
 import com.studytrack.india.domain.repository.LogbookEntryRepository
 import com.studytrack.india.domain.usecase.attendance.CalculatePillarAttendanceUseCase
 import com.studytrack.india.domain.usecase.attendance.CalculateSubjectAttendanceUseCase
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
@@ -35,6 +37,7 @@ import javax.inject.Inject
 class HomeViewModel @Inject constructor(
     private val appSettings: AppSettingsRepository,
     private val getActiveSubjects: GetAllSubjectsForActivePeriodUseCase,
+    private val attendanceRepo: AttendanceRecordRepository,
     private val observeSchedule: ObserveTodayScheduleUseCase,
     private val observeUpcomingIas: ObserveUpcomingIasUseCase,
     private val calcAtRisk: CalculateAtRiskCountUseCase,
@@ -73,10 +76,14 @@ class HomeViewModel @Inject constructor(
             }
         }
 
-        // Subjects + per-subject summaries + logbook counts
+        // Subjects + per-subject summaries + logbook counts.
+        // Why combine(): recompute per-subject attendance % whenever subjects OR any
+        // attendance record changes, so the Home subject grid stays fresh after marking
+        // attendance (previously recomputed only when the subjects list itself changed).
         viewModelScope.launch {
             try {
-                getActiveSubjects().collectLatest { subjects ->
+                combine(getActiveSubjects(), attendanceRepo.observeAll()) { subjects, _ -> subjects }
+                    .collectLatest { subjects ->
                     _state.update { it.copy(subjects = subjects, isLoading = false) }
                     val summaries = mutableMapOf<Long, com.studytrack.india.domain.model.AttendanceSummary>()
                     val counts = mutableMapOf<Long, Int>()

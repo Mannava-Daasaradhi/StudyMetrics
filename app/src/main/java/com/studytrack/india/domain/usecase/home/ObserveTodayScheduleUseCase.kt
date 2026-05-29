@@ -9,20 +9,20 @@ import com.studytrack.india.domain.usecase.holiday.IsHolidayUseCase
 import com.studytrack.india.domain.usecase.subject.GetAllSubjectsForActivePeriodUseCase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import javax.inject.Inject
 
 /**
- * Today's [TodayScheduleItem]s — one per `ClassSlot` whose
- * `dayOfWeek` equals `clock.today().dayOfWeek` across all subjects
- * in the active period. Each item is enriched with:
- *   - the owning Subject
- *   - the already-recorded AttendanceStatus (if any) for the
- *     (subject, today, slot) triple
- *   - the holiday flag for today (single computation, applied to
- *     every item)
+ * Today's [TodayScheduleItem]s — one per `ClassSlot` whose `dayOfWeek` equals
+ * `clock.today().dayOfWeek` across all subjects in the active period. Each item is
+ * enriched with the owning Subject, the already-recorded AttendanceStatus (if any)
+ * for the (subject, today, slot) triple, and the holiday flag for today.
+ *
+ * Why combine(): this is a REACTIVE stream — it re-emits whenever the active subjects,
+ * today's slots, or today's attendance change, so creating a slot or marking attendance
+ * updates the Home screen live (the previous flow{}+first() implementation emitted once
+ * and completed, leaving Home stale until an app restart).
  */
 class ObserveTodayScheduleUseCase @Inject constructor(
     private val getActiveSubjects: GetAllSubjectsForActivePeriodUseCase,
@@ -33,34 +33,30 @@ class ObserveTodayScheduleUseCase @Inject constructor(
     private val isHoliday: IsHolidayUseCase,
     private val clock: IndianClock
 ) {
-    operator fun invoke(): Flow<List<TodayScheduleItem>> = flow {
+    operator fun invoke(): Flow<List<TodayScheduleItem>> {
         val today = clock.today()
         val todayDow = today.dayOfWeek
-        val isHol = isHoliday(today)
-        val subjects = getActiveSubjects().first()
-        val items = mutableListOf<TodayScheduleItem>()
-        subjects.forEach { subject ->
-            // Why: ClassSlotRepository exposes observeBySubject (Flow), not a suspend getBySubject.
-            val slots = slotRepo.observeBySubject(subject.id).first()
-                .filter { it.dayOfWeek == todayDow }
-            slots.forEach { slot ->
-                val existing = attendanceRepo.findExisting(
-                    subjectId = subject.id,
-                    date = today,
-                    slotId = slot.id,
-                    postingId = null
-                )
-                items.add(
+        return combine(
+            getActiveSubjects(),
+            slotRepo.observeByDay(todayDow),
+            attendanceRepo.observeByDay(today)
+        ) { subjects, slots, dayAttendance ->
+            val isHol = isHoliday(today)
+            val subjectsById = subjects.associateBy { it.id }
+            slots
+                .mapNotNull { slot ->
+                    val subject = subjectsById[slot.subjectId] ?: return@mapNotNull null
+                    val existing = dayAttendance.firstOrNull {
+                        it.subjectId == subject.id && it.slotId == slot.id && it.postingId == null
+                    }
                     TodayScheduleItem(
                         slot = slot,
                         subject = subject,
                         markedStatus = existing?.status,
                         isHoliday = isHol
                     )
-                )
-            }
-        }
-        // Sort by start time
-        emit(items.sortedBy { it.slot.startTime })
-    }.flowOn(Dispatchers.IO)
+                }
+                .sortedBy { it.slot.startTime }
+        }.flowOn(Dispatchers.IO)
+    }
 }
