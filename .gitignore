@@ -91,6 +91,9 @@ CLAUDE.md
 # Module plan files — local-only handoff artifacts, never push
 modules/
 
+# Sonnet implementation prompt — local-only dev artifact, never push
+prompt.md
+
 # graphify input — local reference doc, regenerate with /graphify raw/ if lost
 raw/
 
