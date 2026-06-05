@@ -22,14 +22,22 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Clock
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 
 class ResolveCurrentClassUseCaseTest {
 
     private val activePeriodId = 1L
-    private val clock = IndianClock()
+    // Fixed clock (Thu 2026-01-15 10:00 IST) so time-window resolution is deterministic, not wall-clock dependent.
+    private val clock = IndianClock(
+        Clock.fixed(
+            LocalDateTime.of(2026, 1, 15, 10, 0).atZone(IndianClock.ZONE).toInstant(),
+            IndianClock.ZONE
+        )
+    )
     private val today = clock.today()
     private val now = clock.currentTime()
 

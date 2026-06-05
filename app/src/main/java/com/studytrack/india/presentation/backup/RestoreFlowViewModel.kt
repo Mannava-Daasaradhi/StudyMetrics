@@ -13,10 +13,8 @@ import com.studytrack.india.domain.usecase.backup.ValidateBackupZipUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
@@ -33,9 +31,6 @@ class RestoreFlowViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(RestoreFlowUiState())
     val uiState = _uiState.asStateFlow()
-
-    private val _events = Channel<RestoreFlowEvent>(Channel.BUFFERED)
-    val events = _events.receiveAsFlow()
 
     fun onFilePicked(uri: Uri) {
         _uiState.update { it.copy(step = RestoreFlowStep.ENTER_PASSWORD, errorMessage = null) }
@@ -85,10 +80,8 @@ class RestoreFlowViewModel @Inject constructor(
         _uiState.update { it.copy(step = RestoreFlowStep.APPLYING, errorMessage = null) }
         viewModelScope.launch {
             when (val result = restoreBackup(File(path), state.password.toCharArray())) {
-                is RestoreResult.Success -> {
+                is RestoreResult.Success ->
                     _uiState.update { it.copy(step = RestoreFlowStep.SUCCESS) }
-                    _events.send(RestoreFlowEvent.RestoreComplete)
-                }
                 RestoreResult.WrongPassword ->
                     _uiState.update { it.copy(step = RestoreFlowStep.ENTER_PASSWORD, errorMessage = "Wrong password — try again.") }
                 RestoreResult.IntegrityHashMismatch ->
@@ -115,8 +108,4 @@ class RestoreFlowViewModel @Inject constructor(
         }
         target.takeIf { it.exists() && it.length() > 0 }
     }.getOrNull()
-}
-
-sealed interface RestoreFlowEvent {
-    data object RestoreComplete : RestoreFlowEvent
 }

@@ -20,16 +20,19 @@ import javax.inject.Singleton
  * the device's locale or timezone setting.
  */
 @Singleton
-class IndianClock @Inject constructor() {
+class IndianClock(private val baseClock: Clock) {
+
+    // Production uses the real IST system clock; tests inject Clock.fixed(...) for deterministic time.
+    @Inject constructor() : this(Clock.system(ZONE))
 
     companion object {
         val ZONE: ZoneId = ZoneId.of("Asia/Kolkata")
     }
 
-    fun now(): ZonedDateTime = ZonedDateTime.now(ZONE)
-    fun today(): LocalDate = LocalDate.now(ZONE)
-    fun currentTime(): LocalTime = LocalTime.now(ZONE)
-    fun currentDateTime(): LocalDateTime = LocalDateTime.now(ZONE)
+    fun now(): ZonedDateTime = ZonedDateTime.now(baseClock)
+    fun today(): LocalDate = LocalDate.now(baseClock)
+    fun currentTime(): LocalTime = LocalTime.now(baseClock)
+    fun currentDateTime(): LocalDateTime = LocalDateTime.now(baseClock)
 
     fun toEpochMillis(date: LocalDate): Long =
         date.atStartOfDay(ZONE).toInstant().toEpochMilli()

@@ -1,6 +1,5 @@
 package com.studytrack.india.presentation.backup
 
-import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -13,7 +12,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -21,7 +19,6 @@ import com.studytrack.india.presentation.backup.components.ManifestPreviewCard
 import com.studytrack.india.presentation.backup.components.PasswordField
 import com.studytrack.india.presentation.backup.components.TypeToConfirmDialog
 import com.studytrack.india.presentation.logbook.components.SecureScreen
-import kotlinx.coroutines.flow.collectLatest
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -30,24 +27,11 @@ fun RestoreFlowScreen(
     viewModel: RestoreFlowViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val snackbarHostState = remember { SnackbarHostState() }
     var showConfirmDialog by remember { mutableStateOf(false) }
 
     val filePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri -> uri?.let { viewModel.onFilePicked(it) } }
-
-    LaunchedEffect(Unit) {
-        viewModel.events.collectLatest { event ->
-            when (event) {
-                RestoreFlowEvent.RestoreComplete -> {
-                    snackbarHostState.showSnackbar("Restore complete! Restarting…")
-                    (context as? Activity)?.recreate()
-                }
-            }
-        }
-    }
 
     SecureScreen {
         Scaffold(
@@ -60,8 +44,7 @@ fun RestoreFlowScreen(
                         }
                     }
                 )
-            },
-            snackbarHost = { SnackbarHost(snackbarHostState) }
+            }
         ) { inner ->
             Column(
                 modifier = Modifier
@@ -163,9 +146,14 @@ fun RestoreFlowScreen(
 
                     RestoreFlowStep.SUCCESS -> {
                         Text(
-                            "Restore complete! The app is restarting.",
+                            "Restore complete — your data is back.",
                             style = MaterialTheme.typography.bodyLarge
                         )
+                        Spacer(Modifier.height(16.dp))
+                        Button(
+                            onClick = onBack,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Done") }
                     }
 
                     RestoreFlowStep.ERROR -> {
