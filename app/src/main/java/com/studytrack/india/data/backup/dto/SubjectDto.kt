@@ -23,7 +23,10 @@ data class SubjectDto(
     val minPostingHours: Int?,
     val internalAssessmentDate1: String?,  // yyyy-MM-dd
     val internalAssessmentDate2: String?,
-    val createdAt: Long
+    val createdAt: Long,
+    // Default 0 keeps backups written before this feature decodable.
+    val priorHeld: Int = 0,
+    val priorAttended: Int = 0
 )
 
 fun Subject.toDto(): SubjectDto = SubjectDto(
@@ -42,7 +45,9 @@ fun Subject.toDto(): SubjectDto = SubjectDto(
         ?.format(DateTimeFormatter.ISO_LOCAL_DATE),
     internalAssessmentDate2 = internalAssessmentDate2
         ?.format(DateTimeFormatter.ISO_LOCAL_DATE),
-    createdAt = createdAt
+    createdAt = createdAt,
+    priorHeld = priorHeld,
+    priorAttended = priorAttended
 )
 
 fun SubjectDto.toDomain(): Subject = Subject(
@@ -59,5 +64,7 @@ fun SubjectDto.toDomain(): Subject = Subject(
     minPostingHours = minPostingHours,
     internalAssessmentDate1 = internalAssessmentDate1?.let { LocalDate.parse(it) },
     internalAssessmentDate2 = internalAssessmentDate2?.let { LocalDate.parse(it) },
-    createdAt = createdAt
+    createdAt = createdAt,
+    priorHeld = priorHeld,
+    priorAttended = priorAttended
 )

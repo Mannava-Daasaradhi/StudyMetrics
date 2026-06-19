@@ -23,7 +23,9 @@ class UpdateSubjectUseCase @Inject constructor(
         department: String?,
         minPostingHours: Int?,
         internalAssessmentDate1: LocalDate?,
-        internalAssessmentDate2: LocalDate?
+        internalAssessmentDate2: LocalDate?,
+        priorHeld: Int = 0,
+        priorAttended: Int = 0
     ): SubjectSaveResult {
         val existing = subjectRepo.getById(subjectId) ?: return SubjectSaveResult.NotFound
 
@@ -37,6 +39,8 @@ class UpdateSubjectUseCase @Inject constructor(
             (minPostingHours < Subject.MIN_POSTING_HOURS || minPostingHours > Subject.MAX_POSTING_HOURS)
         ) return SubjectSaveResult.InvalidPostingHours
 
+        if (!isValidBaseline(priorHeld, priorAttended)) return SubjectSaveResult.InvalidBaseline
+
         // Lock academicPeriodId and discriminator (subjectType vs classType) to existing row
         val updatedSubject = existing.copy(
             name = trimmedName.take(Subject.MAX_NAME_LENGTH),
@@ -49,7 +53,9 @@ class UpdateSubjectUseCase @Inject constructor(
             department = department?.trim()?.take(Subject.MAX_DEPARTMENT_LENGTH)?.ifEmpty { null },
             minPostingHours = if (existing.isClinicalPosting) minPostingHours else null,
             internalAssessmentDate1 = internalAssessmentDate1,
-            internalAssessmentDate2 = internalAssessmentDate2
+            internalAssessmentDate2 = internalAssessmentDate2,
+            priorHeld = priorHeld,
+            priorAttended = priorAttended
         )
 
         return try {

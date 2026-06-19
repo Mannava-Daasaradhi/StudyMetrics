@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -38,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -158,6 +160,17 @@ fun SubjectEditScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
+            BaselineAttendanceSection(
+                attendedText = state.priorAttendedText,
+                heldText = state.priorHeldText,
+                percentText = state.priorPercentText,
+                percentLabel = state.priorPercentLabel,
+                isInvalid = state.baselineInvalid,
+                onAttendedChange = viewModel::onPriorAttendedChange,
+                onHeldChange = viewModel::onPriorHeldChange,
+                onPercentChange = viewModel::onPriorPercentChange
+            )
+
             if (!state.isMedical) {
                 Text("Subject type", style = MaterialTheme.typography.labelLarge)
                 SubjectType.values().forEach { type ->
@@ -239,6 +252,69 @@ fun SubjectEditScreen(
             Spacer(Modifier.height(16.dp))
         }
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BaselineAttendanceSection(
+    attendedText: String,
+    heldText: String,
+    percentText: String,
+    percentLabel: String?,
+    isInvalid: Boolean,
+    onAttendedChange: (String) -> Unit,
+    onHeldChange: (String) -> Unit,
+    onPercentChange: (String) -> Unit
+) {
+    Text("Starting attendance (optional)", style = MaterialTheme.typography.labelLarge)
+    Text(
+        "Joined mid-term? Enter the figures your college already gave you so your " +
+            "percentage stays accurate. Leave blank if you're starting fresh.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedTextField(
+            value = attendedText,
+            onValueChange = onAttendedChange,
+            label = { Text("Attended") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            isError = isInvalid,
+            singleLine = true,
+            modifier = Modifier.weight(1f)
+        )
+        OutlinedTextField(
+            value = heldText,
+            onValueChange = onHeldChange,
+            label = { Text("Out of (held)") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            isError = isInvalid,
+            singleLine = true,
+            modifier = Modifier.weight(1f)
+        )
+    }
+    OutlinedTextField(
+        value = percentText,
+        onValueChange = onPercentChange,
+        label = { Text("Or only know your %?") },
+        placeholder = { Text("e.g. 78") },
+        supportingText = { Text("Fill 'Out of (held)' first, then we compute 'Attended'.") },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth()
+    )
+    when {
+        isInvalid -> Text(
+            "Attended can't be more than classes held.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error
+        )
+        percentLabel != null -> Text(
+            "Starting attendance $percentLabel",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 

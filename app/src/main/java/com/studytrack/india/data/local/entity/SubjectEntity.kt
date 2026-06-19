@@ -37,5 +37,11 @@ data class SubjectEntity(
     val minPostingHours: Int?,
     val internalAssessmentDate1: LocalDate?,
     val internalAssessmentDate2: LocalDate?,
-    val createdAt: Long
+    val createdAt: Long,
+
+    // Mid-year opening balance: classes already held / attended for this subject
+    // BEFORE the student started tracking in the app (e.g. the college's figure at
+    // the half-year mark). Folded into the running totals by the % calculator.
+    val priorHeld: Int = 0,
+    val priorAttended: Int = 0
 )

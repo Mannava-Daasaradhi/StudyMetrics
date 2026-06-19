@@ -34,7 +34,11 @@ object DatabaseModule {
         Room.databaseBuilder(context, AppDatabase::class.java, AppDatabase.NAME)
             .openHelperFactory(sqlCipherFactory)
             .addMigrations(*AppDatabase.MIGRATIONS)
-            .fallbackToDestructiveMigration()
+            // Why: NO destructive fallback. This app holds irreplaceable medical-logbook
+            // data and is sideloaded (update = install new APK over old, rule #2 forbids
+            // OTA). A missing/broken migration must crash loudly in testing rather than
+            // silently wipe a student's term of data on update. Every schema bump MUST
+            // ship a matching migration in AppDatabase.MIGRATIONS.
             .build()
 
     @Provides fun provideAppSettingsDao(db: AppDatabase): AppSettingsDao = db.appSettingsDao()

@@ -30,7 +30,9 @@ class CreateSubjectUseCase @Inject constructor(
         department: String?,
         minPostingHours: Int?,
         internalAssessmentDate1: LocalDate?,
-        internalAssessmentDate2: LocalDate?
+        internalAssessmentDate2: LocalDate?,
+        priorHeld: Int = 0,
+        priorAttended: Int = 0
     ): SubjectSaveResult {
         val settings = settingsRepo.getOnce() ?: return SubjectSaveResult.NoSettings
         val trimmedName = name.trim()
@@ -54,6 +56,8 @@ class CreateSubjectUseCase @Inject constructor(
             (minPostingHours < Subject.MIN_POSTING_HOURS || minPostingHours > Subject.MAX_POSTING_HOURS)
         ) return SubjectSaveResult.InvalidPostingHours
 
+        if (!isValidBaseline(priorHeld, priorAttended)) return SubjectSaveResult.InvalidBaseline
+
         val subject = Subject(
             id = 0L,
             academicPeriodId = academicPeriodId,
@@ -68,7 +72,9 @@ class CreateSubjectUseCase @Inject constructor(
             minPostingHours = minPostingHours,
             internalAssessmentDate1 = internalAssessmentDate1,
             internalAssessmentDate2 = internalAssessmentDate2,
-            createdAt = clock.toEpochMillis(clock.currentDateTime())
+            createdAt = clock.toEpochMillis(clock.currentDateTime()),
+            priorHeld = priorHeld,
+            priorAttended = priorAttended
         )
 
         return try {
@@ -81,3 +87,8 @@ class CreateSubjectUseCase @Inject constructor(
         }
     }
 }
+
+/** Opening balance is valid when both are non-negative, within the sanity cap, and attended ≤ held. */
+internal fun isValidBaseline(priorHeld: Int, priorAttended: Int): Boolean =
+    priorHeld in 0..Subject.MAX_PRIOR_SESSIONS &&
+        priorAttended in 0..priorHeld

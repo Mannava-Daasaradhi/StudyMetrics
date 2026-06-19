@@ -284,3 +284,15 @@ val MIGRATION_11_12: Migration = object : Migration(11, 12) {
         db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_geofence_locations_subjectId_name` ON `geofence_locations` (`subjectId`, `name`)")
     }
 }
+
+/**
+ * Mid-year opening balance: add `priorHeld` / `priorAttended` to `subjects` so a
+ * student joining the app half-way through a term can seed their existing
+ * attendance figures. Additive columns, default 0 — existing rows are untouched.
+ */
+val MIGRATION_12_13: Migration = object : Migration(12, 13) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `subjects` ADD COLUMN `priorHeld` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `subjects` ADD COLUMN `priorAttended` INTEGER NOT NULL DEFAULT 0")
+    }
+}

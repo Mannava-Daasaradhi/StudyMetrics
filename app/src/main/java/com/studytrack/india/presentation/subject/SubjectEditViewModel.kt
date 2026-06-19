@@ -36,6 +36,10 @@ class SubjectEditViewModel @Inject constructor(
     companion object {
         const val ARG_SUBJECT_ID = "subjectId"
         const val NEW_SUBJECT_SENTINEL = -1L
+
+        // Convert a "%-only" college figure into an attended count given total held.
+        private fun attendedFromPercent(held: Int, percent: Float): Int =
+            Math.round(percent.coerceIn(0f, 100f) / 100f * held).coerceIn(0, held)
     }
 
     private val subjectId: Long = savedStateHandle[ARG_SUBJECT_ID] ?: NEW_SUBJECT_SENTINEL
@@ -85,7 +89,9 @@ class SubjectEditViewModel @Inject constructor(
                             department = subject.department ?: "",
                             minPostingHoursText = subject.minPostingHours?.toString() ?: "",
                             internalAssessmentDate1 = subject.internalAssessmentDate1,
-                            internalAssessmentDate2 = subject.internalAssessmentDate2
+                            internalAssessmentDate2 = subject.internalAssessmentDate2,
+                            priorHeldText = if (subject.priorHeld > 0) subject.priorHeld.toString() else "",
+                            priorAttendedText = if (subject.priorHeld > 0) subject.priorAttended.toString() else ""
                         )
                     }
                 }
@@ -130,6 +136,41 @@ class SubjectEditViewModel @Inject constructor(
         _uiState.update { it.copy(minPostingHoursText = filtered, minPostingHoursError = null) }
     }
 
+    fun onPriorHeldChange(value: String) {
+        val filtered = value.filter { it.isDigit() }.take(5)
+        _uiState.update { st ->
+            val held = filtered.toIntOrNull()
+            val pct = st.priorPercentText.toFloatOrNull()
+            // Re-derive attended if the user is in "% mode" (a % was typed).
+            val attended = if (pct != null && held != null) {
+                attendedFromPercent(held, pct).toString()
+            } else st.priorAttendedText
+            st.copy(priorHeldText = filtered, priorAttendedText = attended)
+        }
+    }
+
+    fun onPriorAttendedChange(value: String) {
+        val filtered = value.filter { it.isDigit() }.take(5)
+        // Typing a count directly is a manual override — drop the % aid.
+        _uiState.update { it.copy(priorAttendedText = filtered, priorPercentText = "") }
+    }
+
+    fun onPriorPercentChange(value: String) {
+        // Digits + a single decimal point, capped at 100.
+        val cleaned = value.filter { it.isDigit() || it == '.' }
+        val singleDot = cleaned.indexOf('.').let { i ->
+            if (i < 0) cleaned else cleaned.substring(0, i + 1) + cleaned.substring(i + 1).replace(".", "")
+        }.take(5)
+        _uiState.update { st ->
+            val held = st.priorHeldText.toIntOrNull()
+            val pct = singleDot.toFloatOrNull()
+            val attended = if (pct != null && held != null) {
+                attendedFromPercent(held, pct).toString()
+            } else st.priorAttendedText
+            st.copy(priorPercentText = singleDot, priorAttendedText = attended)
+        }
+    }
+
     fun onIaDate1Change(date: LocalDate) {
         _uiState.update { it.copy(internalAssessmentDate1 = date) }
     }
@@ -145,6 +186,9 @@ class SubjectEditViewModel @Inject constructor(
 
         viewModelScope.launch {
             val minPostingHours = state.minPostingHoursText.toIntOrNull()
+            val priorHeld = state.priorHeldValue ?: 0
+            // A held count with no attended count means 0 attended; clamp to held.
+            val priorAttended = (state.priorAttendedValue ?: 0).coerceIn(0, priorHeld)
 
             val result = if (isNewSubject) {
                 createSubject(
@@ -159,7 +203,9 @@ class SubjectEditViewModel @Inject constructor(
                     department = if (state.isClinicalPosting) state.department.ifBlank { null } else null,
                     minPostingHours = if (state.isClinicalPosting) minPostingHours else null,
                     internalAssessmentDate1 = state.internalAssessmentDate1,
-                    internalAssessmentDate2 = state.internalAssessmentDate2
+                    internalAssessmentDate2 = state.internalAssessmentDate2,
+                    priorHeld = priorHeld,
+                    priorAttended = priorAttended
                 )
             } else {
                 updateSubject(
@@ -174,7 +220,9 @@ class SubjectEditViewModel @Inject constructor(
                     department = if (state.isClinicalPosting) state.department.ifBlank { null } else null,
                     minPostingHours = if (state.isClinicalPosting) minPostingHours else null,
                     internalAssessmentDate1 = state.internalAssessmentDate1,
-                    internalAssessmentDate2 = state.internalAssessmentDate2
+                    internalAssessmentDate2 = state.internalAssessmentDate2,
+                    priorHeld = priorHeld,
+                    priorAttended = priorAttended
                 )
             }
 
@@ -193,6 +241,8 @@ class SubjectEditViewModel @Inject constructor(
                     _uiState.update { it.copy(isSaving = false, codeError = "This code already exists in the period") }
                 SubjectSaveResult.InvalidPostingHours ->
                     _uiState.update { it.copy(isSaving = false, minPostingHoursError = "Hours must be 0–500") }
+                SubjectSaveResult.InvalidBaseline ->
+                    _uiState.update { it.copy(isSaving = false, generalError = "Starting attendance: attended can't exceed classes held") }
                 SubjectSaveResult.PeriodNotFound ->
                     _uiState.update { it.copy(isSaving = false, generalError = "Active period not found") }
                 SubjectSaveResult.NoSettings ->

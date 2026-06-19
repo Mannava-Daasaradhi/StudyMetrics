@@ -19,10 +19,16 @@ data class Subject(
     val minPostingHours: Int?,
     val internalAssessmentDate1: LocalDate?,
     val internalAssessmentDate2: LocalDate?,
-    val createdAt: Long
+    val createdAt: Long,
+
+    // Mid-year opening balance carried over from before app tracking began.
+    val priorHeld: Int = 0,
+    val priorAttended: Int = 0
 ) {
     val isMedical: Boolean get() = classType != null
     val isClinicalPosting: Boolean get() = classType == MedicalClassType.CLINICAL_POSTING
+
+    val hasPriorBaseline: Boolean get() = priorHeld > 0
 
     companion object {
         const val MAX_NAME_LENGTH: Int = 80
@@ -33,6 +39,8 @@ data class Subject(
         const val MAX_CREDITS: Int = 10
         const val MIN_POSTING_HOURS: Int = 0
         const val MAX_POSTING_HOURS: Int = 500
+        // Sanity cap on a seeded opening balance — no real term has this many sessions.
+        const val MAX_PRIOR_SESSIONS: Int = 2000
 
         val DEFAULT_COLOR_PALETTE: List<Int> = listOf(
             0xFFEF5350.toInt(),

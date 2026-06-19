@@ -58,7 +58,9 @@ class SubjectRepositoryImpl @Inject constructor(
         minPostingHours = minPostingHours,
         internalAssessmentDate1 = internalAssessmentDate1,
         internalAssessmentDate2 = internalAssessmentDate2,
-        createdAt = createdAt
+        createdAt = createdAt,
+        priorHeld = priorHeld,
+        priorAttended = priorAttended
     )
 
     private fun Subject.toEntity(forceNewId: Boolean): SubjectEntity = SubjectEntity(
@@ -75,6 +77,8 @@ class SubjectRepositoryImpl @Inject constructor(
         minPostingHours = minPostingHours,
         internalAssessmentDate1 = internalAssessmentDate1,
         internalAssessmentDate2 = internalAssessmentDate2,
-        createdAt = createdAt
+        createdAt = createdAt,
+        priorHeld = priorHeld,
+        priorAttended = priorAttended
     )
 }

@@ -13,6 +13,7 @@ sealed interface SubjectSaveResult {
     object MissingClassType : SubjectSaveResult
     object UnexpectedClassType : SubjectSaveResult
     object InvalidPostingHours : SubjectSaveResult
+    object InvalidBaseline : SubjectSaveResult
     object DuplicateCode : SubjectSaveResult
     object NotFound : SubjectSaveResult
     data class Error(val message: String) : SubjectSaveResult

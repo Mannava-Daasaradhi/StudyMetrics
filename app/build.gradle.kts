@@ -26,8 +26,11 @@ android {
         applicationId = "com.studytrack.india"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0"
+        // Bump versionCode on EVERY release you hand out. Android refuses to
+        // install-in-place over a higher/equal versionCode, and an unchanged code
+        // can make the updated APK look "not newer". versionName is the human label.
+        versionCode = 2
+        versionName = "0.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }

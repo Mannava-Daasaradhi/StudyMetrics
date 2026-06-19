@@ -143,6 +143,13 @@ fun SubjectDetailScreen(
                         color = MaterialTheme.colorScheme.primary)
                     Text("Current: ${s.currentPercent.toInt()}% • Max: ${s.maxAchievablePercent.toInt()}% • Threshold: ${s.thresholdPercent.toInt()}%",
                         style = MaterialTheme.typography.bodyMedium)
+                    if (subject.hasPriorBaseline) {
+                        Text(
+                            "Includes ${subject.priorAttended}/${subject.priorHeld} carried over from before tracking",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     LinearProgressIndicator(
                         progress = { (s.currentPercent / 100f).coerceIn(0f, 1f) },
                         modifier = Modifier.fillMaxWidth()

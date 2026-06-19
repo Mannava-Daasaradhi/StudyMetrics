@@ -58,9 +58,15 @@ class CalculateSubjectAttendanceUseCase @Inject constructor(
 
         val records = attendanceRepo.getBySubjectInRange(subjectId, period.startDate, cappedAsOf)
         val adHocPast = records.count { it.slotId == null && it.postingId == null }
-        val totalAttended = records.count { it.countsAsAttended }
 
-        val totalHeld = heldFromSlots + adHocPast
+        // Mid-year opening balance: classes already held/attended before app tracking began.
+        // Added to both held and attended so the running % reflects the student's true standing.
+        val priorHeld = subject.priorHeld.coerceAtLeast(0)
+        val priorAttended = subject.priorAttended.coerceIn(0, priorHeld)
+
+        val totalAttended = records.count { it.countsAsAttended } + priorAttended
+
+        val totalHeld = heldFromSlots + adHocPast + priorHeld
         val totalScheduled = totalHeld + remainingFromSlots
 
         // Float division per rule #3.
